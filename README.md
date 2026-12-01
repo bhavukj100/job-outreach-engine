@@ -10,11 +10,28 @@ Two independent services that can run alone or in sequence, with a safety guard 
                                                    breaker, ledger)
 ```
 
+## Scale: the company universe
+
+The collector does not depend on a hand-picked list.
+
+- **~9,900 public boards** (Greenhouse 4,966, Ashby 2,856, Lever 2,113) from the LastRound AI ATS Company Directory (CC BY 4.0, https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory). Attribution required and given here.
+- **31,000+ H-1B employers** from DOL OFLC FY2026 LCA disclosure data (official public data), with data-engineering LCAs and change-of-employer (transfer) counts per employer. Used to rank, not to gate. Rebuild with `tools/build_h1b_seed.py`.
+- Companies from Jobright alert emails and config.yaml are added on top and discovered automatically.
+
+Scheduling (priority queue + adaptive refresh):
+- Score = priority list + H-1B data-engineering sponsorship + transfer history + open data jobs; H-1B-dependent staffing firms ranked down.
+- Boards with open data roles: re-check daily. Known sponsors: every 3 days. Others: weekly, backing off to every 4 weeks when empty. Dead boards: every 4 weeks.
+- Round-robin across Greenhouse/Lever/Ashby so per-site pacing overlaps (about 3 requests/second overall, 1/second per site).
+- Greenhouse list calls are light; descriptions are fetched only for new data-titled jobs.
+- Only data-titled jobs are stored; postings that vanish are marked closed.
+
 ## Commands
 
 ```
 python3 -m joe discover            # find each company's public board (one time, cached in DB)
-python3 -m joe collect             # pull boards, filter, store new jobs (unchanged boards are skipped)
+python3 -m joe seed                # load the board directory + H-1B sponsor data
+python3 -m joe collect --max-minutes 45  # check due boards, best first
+python3 -m joe coverage            # how much of the universe is covered
 python3 -m joe ingest-alerts f.json# load jobs parsed from Jobright alert emails
 python3 -m joe next --limit 5      # next eligible jobs, one per company, not yet contacted
 python3 -m joe add-person ...      # store a verified contact

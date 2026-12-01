@@ -6,7 +6,7 @@ from ..guard import Blocked
 from ..http import fetch
 
 URLS = {
-    "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{t}/jobs?content=true",
+    "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{t}/jobs",
     "lever": "https://api.lever.co/v0/postings/{t}?mode=json",
     "ashby": "https://api.ashbyhq.com/posting-api/job-board/{t}?includeCompensation=true",
 }
@@ -56,6 +56,17 @@ def normalize(ats, data):
                 "remote": j.get("isRemote"),
             })
     return out
+
+
+GH_JOB = "https://boards-api.greenhouse.io/v1/boards/{t}/jobs/{id}"
+
+
+def job_text(guard, ats, token, job):
+    """Greenhouse list calls are light (no descriptions); fetch the description only for candidate jobs."""
+    if ats != "greenhouse" or job.get("text"):
+        return job.get("text", "")
+    r = fetch(guard, ats, GH_JOB.format(t=token, id=job["id"]))
+    return strip_html((r.json() or {}).get("content", "")) if r.status == 200 else ""
 
 
 def fetch_jobs(guard, ats, token):

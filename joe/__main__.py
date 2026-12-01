@@ -20,7 +20,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="joe")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("discover")
-    sub.add_parser("collect")
+    a = sub.add_parser("collect"); a.add_argument("--max-minutes", type=float); a.add_argument("--limit", type=int)
+    sub.add_parser("seed")
+    sub.add_parser("coverage")
     a = sub.add_parser("ingest-alerts"); a.add_argument("file")
     a = sub.add_parser("next"); a.add_argument("--limit", type=int, default=5)
     a = sub.add_parser("add-person")
@@ -54,7 +56,20 @@ def main(argv=None):
         if args.cmd == "discover":
             collector.discover_all(g, con, cfg)
         elif args.cmd == "collect":
-            out(collector.collect_boards(g, con, cfg))
+            out(collector.collect_boards(g, con, cfg, max_minutes=args.max_minutes, limit=args.limit))
+        elif args.cmd == "seed":
+            from . import seed
+            collector.sync_companies(con, cfg)
+            out({"boards_added": seed.seed_directory(con), "sponsor_matches": seed.apply_sponsors(con)})
+        elif args.cmd == "coverage":
+            q = lambda sql: con.execute(sql).fetchone()[0]
+            out({"boards_tracked": q("SELECT COUNT(*) FROM companies WHERE ats IN ('greenhouse','lever','ashby')"),
+                 "boards_checked": q("SELECT COUNT(*) FROM companies WHERE last_checked IS NOT NULL AND ats IN ('greenhouse','lever','ashby')"),
+                 "boards_due_now": len(collector.due_companies(con, cfg, __import__('joe.db', fromlist=['iso']).iso())),
+                 "known_h1b_sponsors": q("SELECT COUNT(*) FROM companies WHERE sponsor_all>0"),
+                 "companies_with_open_data_jobs": q("SELECT COUNT(*) FROM companies WHERE de_jobs_open>0"),
+                 "eligible_jobs": q("SELECT COUNT(*) FROM jobs WHERE status='eligible'"),
+                 "eligible_companies": q("SELECT COUNT(DISTINCT company) FROM jobs WHERE status='eligible'")})
         elif args.cmd == "ingest-alerts":
             out({"new": collector.ingest_alerts(con, cfg, args.file)})
         elif args.cmd == "next":

@@ -12,8 +12,18 @@ CREATE TABLE IF NOT EXISTS companies (
     defense INTEGER DEFAULT 0,
     last_checked TEXT,
     board_hash TEXT,          -- hash of the board body last processed (skip work if unchanged)
-    notes TEXT
+    notes TEXT,
+    source TEXT,              -- config | ats_directory | alert | lca
+    display_name TEXT,
+    sponsor_all INTEGER DEFAULT 0,       -- certified H-1B LCAs, FY2026 (DOL)
+    sponsor_transfers INTEGER DEFAULT 0, -- of those, change-of-employer (transfer) cases
+    sponsor_de INTEGER DEFAULT 0,        -- data-engineering LCAs
+    sponsor_dep REAL,                    -- H-1B dependent share (staffing-firm signal)
+    de_jobs_open INTEGER DEFAULT 0,      -- eligible data jobs seen on last check
+    misses INTEGER DEFAULT 0,            -- consecutive checks with no data-titled jobs
+    next_check TEXT
 );
+CREATE INDEX IF NOT EXISTS companies_due ON companies(next_check);
 CREATE TABLE IF NOT EXISTS jobs (
     key TEXT PRIMARY KEY,     -- <source>:<company>:<job id>, stable across runs
     company TEXT NOT NULL,
@@ -100,5 +110,19 @@ def connect(path=None):
     con = sqlite3.connect(str(p))
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=DELETE")
-    con.executescript(SCHEMA)
+    con.executescript(SCHEMA.replace("CREATE INDEX IF NOT EXISTS companies_due ON companies(next_check);", ""))
+    migrate(con)
+    con.execute("CREATE INDEX IF NOT EXISTS companies_due ON companies(next_check)")
     return con
+
+
+def migrate(con):
+    """Add columns introduced after the first release (SQLite has no ADD COLUMN IF NOT EXISTS)."""
+    have = {r[1] for r in con.execute("PRAGMA table_info(companies)")}
+    for col, typ in [("board_hash", "TEXT"), ("source", "TEXT"), ("display_name", "TEXT"),
+                     ("sponsor_all", "INTEGER DEFAULT 0"), ("sponsor_transfers", "INTEGER DEFAULT 0"),
+                     ("sponsor_de", "INTEGER DEFAULT 0"), ("sponsor_dep", "REAL"),
+                     ("de_jobs_open", "INTEGER DEFAULT 0"), ("misses", "INTEGER DEFAULT 0"), ("next_check", "TEXT")]:
+        if col not in have:
+            con.execute(f"ALTER TABLE companies ADD COLUMN {col} {typ}")
+    con.commit()

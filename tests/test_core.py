@@ -144,3 +144,23 @@ def test_template_is_final_format():
     assert "I'm interested in this opportunity." in body
     assert outreach.subject("Data Engineer", "Stripe") == "Interest in Data Engineer opportunity @ Stripe"
     assert outreach.apply_pattern("first.last", "Jane Q Doe", "stripe.com") == "jane.doe@stripe.com"
+
+
+def test_norm_and_sponsor_rank(env):
+    from joe import seed
+    assert seed.norm("Airbnb, Inc.") == seed.norm("AIRBNB INC") == "AIRBNB"
+    assert seed.norm("Fidelity Technology Group, LLC D/B/A Fidelity Investments") == "FIDELITY"
+    cfg, con, _, _ = env
+    con.execute("INSERT INTO companies(name, ats, token, priority, display_name, sponsor_de, sponsor_all) "
+                "VALUES ('greenhouse:a','greenhouse','a',3,'A',10,50), ('greenhouse:b','greenhouse','b',3,'B',0,0)")
+    due = collector.due_companies(con, cfg, "2099-01-01T00:00:00Z")
+    names = [r["name"] for r in due]
+    assert names.index("greenhouse:a") < names.index("greenhouse:b")
+
+
+def test_interval_backoff():
+    c = {"sponsor_de": 0, "priority": 3, "misses": 0}
+    assert collector.next_interval_days(c, ["job"]) == 1
+    assert collector.next_interval_days(c, []) == 7
+    assert collector.next_interval_days(dict(c, misses=10), []) == 28
+    assert collector.next_interval_days(dict(c, sponsor_de=2), []) == 3

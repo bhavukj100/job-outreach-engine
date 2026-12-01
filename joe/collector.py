@@ -26,6 +26,11 @@ def upsert_job(con, cfg, company, source, j):
     h = hashlib.sha256((j.get("title", "") + j.get("text", "")).encode()).hexdigest()[:16]
     row = con.execute("SELECT status FROM jobs WHERE key=?", (key,)).fetchone()
     t = iso()
+    if row and not j.get("text"):
+        # Seen again without a fresh description: just mark it alive, keep its decision.
+        con.execute("UPDATE jobs SET last_seen=?, title=?, location=?, url=? WHERE key=?",
+                    (t, j["title"], j.get("location"), j.get("url"), key))
+        return key, False, row["status"] == "eligible"
     if row:
         # Never downgrade a job already contacted.
         keep = row["status"] if row["status"] in ("contacted", "closed") else status
@@ -58,35 +63,103 @@ def discover_all(guard, con, cfg, log=print):
         log(f"{r['name']}: {ats or 'not found'} {token or ''}")
 
 
-def collect_boards(guard, con, cfg, log=print):
-    sync_companies(con, cfg)
-    done = {x.lower() for x in cfg.get("done_companies", []) + cfg.get("skip_companies", [])}
+def score(c):
+    """Higher = check sooner / contact sooner. Known H-1B sponsors of data roles and transfer-friendly
+    employers first; staffing-heavy (H-1B dependent) employers are ranked down, not removed."""
+    s = {1: 100, 2: 40}.get(c["priority"], 0)
+    s += min(c["sponsor_de"] or 0, 50) * 2 + min(c["sponsor_transfers"] or 0, 200) * 0.2
+    s += 30 if (c["sponsor_all"] or 0) > 0 else 0
+    s += (c["de_jobs_open"] or 0) * 10
+    if (c["sponsor_dep"] or 0) > 0.5:
+        s -= 40
+    return s
+
+
+def next_interval_days(c, data_titles):
+    if data_titles:
+        return 1
+    if (c["sponsor_de"] or 0) > 0 or c["priority"] == 1:
+        return 3
+    return min(7 * (1 + (c["misses"] or 0)), 28)
+
+
+def due_companies(con, cfg, now_iso):
+    skip = {x.lower() for x in cfg.get("done_companies", []) + cfg.get("skip_companies", [])}
     rows = con.execute(
-        "SELECT * FROM companies WHERE ats IN ('greenhouse','lever','ashby') ORDER BY priority, name"
-    ).fetchall()
-    summary = {"boards": 0, "unchanged": 0, "new": 0, "eligible_new": 0, "stopped": None}
-    for c in rows:
-        if c["name"].lower() in done:
-            continue
-        try:
-            jobs, bhash = ats_src.fetch_jobs(guard, c["ats"], c["token"])
-        except Blocked as e:
-            summary["stopped"] = str(e)
-            log(f"STOP: {e}")
+        "SELECT * FROM companies WHERE ats IN ('greenhouse','lever','ashby') AND (next_check IS NULL OR next_check <= ?)",
+        (now_iso,)).fetchall()
+    rows = [r for r in rows if (r["display_name"] or r["name"]).lower() not in skip]
+    return sorted(rows, key=score, reverse=True)
+
+
+def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
+    """Check due boards, best first, round-robin across vendors so per-site pacing overlaps.
+    Stops cleanly at the time limit, a cap, or any safety stop."""
+    import time
+    from datetime import timedelta
+    from .db import now
+    from .filters import evaluate
+
+    t0 = time.monotonic()
+    targets = cfg.get("targets", {})
+    queues = {"greenhouse": [], "lever": [], "ashby": []}
+    for c in due_companies(con, cfg, iso()):
+        queues[c["ats"]].append(c)
+    summary = {"due": sum(len(q) for q in queues.values()), "boards": 0, "unchanged": 0, "new": 0,
+               "eligible_new": 0, "stopped": {}}
+    done_sites = set()
+    while len(done_sites) < 3:
+        if max_minutes and time.monotonic() - t0 > max_minutes * 60:
+            summary["stopped"]["all"] = "time limit"
             break
-        summary["boards"] += 1
-        con.execute("UPDATE companies SET last_checked=? WHERE name=?", (iso(), c["name"]))
-        if jobs is None:
-            continue
-        if bhash == c["board_hash"]:
-            summary["unchanged"] += 1
-            continue
-        for j in jobs:
-            _, new, ok = upsert_job(con, cfg, c["name"], c["ats"], j)
-            summary["new"] += int(new)
-            summary["eligible_new"] += int(new and ok)
-        con.execute("UPDATE companies SET board_hash=? WHERE name=?", (bhash, c["name"]))
-        con.commit()
+        if limit and summary["boards"] >= limit:
+            break
+        for site, q in queues.items():
+            if site in done_sites:
+                continue
+            if not q:
+                done_sites.add(site)
+                continue
+            c = q.pop(0)
+            try:
+                jobs, bhash = ats_src.fetch_jobs(guard, c["ats"], c["token"])
+            except Blocked as e:
+                summary["stopped"][site] = str(e)
+                log(f"STOP {site}: {e}")
+                done_sites.add(site)
+                continue
+            summary["boards"] += 1
+            company = c["display_name"] or c["name"]
+            if jobs is None:  # board gone (404): check rarely
+                con.execute("UPDATE companies SET misses=misses+1, last_checked=?, next_check=? WHERE name=?",
+                            (iso(), iso(now() + timedelta(days=28)), c["name"]))
+                con.commit()
+                continue
+            titled = [j for j in jobs if evaluate(dict(j, text=""), targets)[0]]
+            if bhash == c["board_hash"]:
+                summary["unchanged"] += 1
+            else:
+                stamp = iso()
+                for j in titled:  # only data roles are stored; the rest of the board is ignored
+                    known = con.execute("SELECT 1 FROM jobs WHERE key=?",
+                                        (f"{c['ats']}:{company.lower()}:{j['id']}",)).fetchone()
+                    if not known:
+                        try:
+                            j["text"] = ats_src.job_text(guard, c["ats"], c["token"], j)
+                        except Blocked as e:
+                            summary["stopped"][site] = str(e)
+                            break
+                    _, new, ok = upsert_job(con, cfg, company, c["ats"], j)
+                    summary["new"] += int(new)
+                    summary["eligible_new"] += int(new and ok)
+                # postings that disappeared from the board are closed (never touch contacted ones)
+                con.execute("UPDATE jobs SET status='closed' WHERE company=? AND source=? AND last_seen < ? "
+                            "AND status IN ('eligible','skipped','new')", (company, c["ats"], stamp))
+            days = next_interval_days(c, titled)
+            con.execute("UPDATE companies SET board_hash=?, last_checked=?, next_check=?, de_jobs_open=?, misses=? "
+                        "WHERE name=?", (bhash, iso(), iso(now() + timedelta(days=days)), len(titled),
+                                         0 if titled else (c["misses"] or 0) + 1, c["name"]))
+            con.commit()
     return summary
 
 
