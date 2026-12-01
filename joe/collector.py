@@ -48,9 +48,10 @@ def upsert_job(con, cfg, company, source, j):
     return key, True, ok
 
 
-def discover_all(guard, con, cfg, log=print):
+def discover_all(guard, con, cfg, log=print, limit=None):
     sync_companies(con, cfg)
     rows = con.execute("SELECT name FROM companies WHERE ats IS NULL ORDER BY priority, name").fetchall()
+    rows = rows[:limit] if limit else rows
     for r in rows:
         try:
             ats, token = ats_src.discover(guard, r["name"])

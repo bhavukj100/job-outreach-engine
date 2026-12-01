@@ -19,7 +19,7 @@ from .guard import Blocked, Guard
 def main(argv=None):
     p = argparse.ArgumentParser(prog="joe")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("discover")
+    a = sub.add_parser("discover"); a.add_argument("--limit", type=int)
     a = sub.add_parser("collect"); a.add_argument("--max-minutes", type=float); a.add_argument("--limit", type=int)
     sub.add_parser("seed")
     sub.add_parser("coverage")
@@ -55,7 +55,7 @@ def main(argv=None):
 
     try:
         if args.cmd == "discover":
-            collector.discover_all(g, con, cfg)
+            collector.discover_all(g, con, cfg, limit=args.limit)
         elif args.cmd == "collect":
             out(collector.collect_boards(g, con, cfg, max_minutes=args.max_minutes, limit=args.limit))
         elif args.cmd == "seed":
