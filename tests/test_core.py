@@ -169,3 +169,21 @@ def test_interval_backoff():
     assert collector.next_interval_days(c, []) == 7
     assert collector.next_interval_days(dict(c, misses=10), []) == 28
     assert collector.next_interval_days(dict(c, sponsor_de=2), []) == 3
+
+
+def test_alert_subjects_and_universe_growth(env, tmp_path):
+    import json
+    from joe.sources.email_alerts import parse_subject
+    assert parse_subject("noreply@jobright.ai", "Carvana just posted a 96% match Senior Data Engineer role 7 minutes ago") == \
+        {"company": "Carvana", "title": "Senior Data Engineer", "source": "jobright_alert"}
+    assert parse_subject("jobalerts-noreply@linkedin.com", "American Express is hiring: Senior Data Engineer")["company"] == "American Express"
+    assert parse_subject("jobs-noreply@linkedin.com", "Bhavuk, apply now to 'Senior Data Engineer, C&I at EnergyHub'")["company"] == "EnergyHub"
+    assert parse_subject("jobalerts-noreply@linkedin.com", "You may be a fit for MSR Technology Group's Full Time - GCP Data Engineer role")["title"] == "Full Time - GCP Data Engineer"
+    cfg, con, _, _ = env
+    f = tmp_path / "a.json"
+    f.write_text(json.dumps([
+        {"id": "1", "sender": "noreply@jobright.ai", "subject": "Home Depot just posted a 96% match Data Engineer II (Remote) role 19 minutes ago"},
+        {"id": "2", "sender": "noreply@jobright.ai", "subject": "Carvana just posted a 96% match Senior Data Engineer role 7 minutes ago"}]))
+    r = collector.ingest_alerts(con, cfg, str(f))
+    assert r["new_jobs"] == 1 and r["new_companies_queued"] == 1  # Carvana is on the skip list
+    assert outreach.next_jobs(con)[0]["company"] == "Home Depot"

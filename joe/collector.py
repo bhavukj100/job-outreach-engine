@@ -57,6 +57,7 @@ def discover_all(guard, con, cfg, log=print):
         except Blocked as e:
             log(f"STOP: {e}")
             break
+        # 'none' is retried later: a vendor may have been paused during this attempt
         con.execute("UPDATE companies SET ats=?, token=?, last_checked=? WHERE name=?",
                     (ats or "none", token, iso(), r["name"]))
         con.commit()
@@ -171,17 +172,30 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
 
 
 def ingest_alerts(con, cfg, path):
-    """Load Jobright alert jobs extracted from Gmail (JSON list of {company,title,location,url,text}).
-    The URL is kept only as a reference; the Jobright website is never opened."""
+    """Load jobs from alert EMAILS (Gmail search results JSON, or pre-parsed {company,title,...} items).
+    New companies are queued for board discovery, so the company universe grows every day.
+    Alert links are never opened."""
+    from .sources.email_alerts import parse_many
     items = json.load(open(path, encoding="utf-8"))
-    n = 0
-    for it in items:
+    raw = [i for i in items if "subject" in i]
+    jobs, unparsed = parse_many(raw)
+    jobs += [i for i in items if "subject" not in i]
+    skip = [x.lower() for x in cfg.get("skip_companies", []) + cfg.get("done_companies", [])]
+    n, new_companies = 0, 0
+    for it in jobs:
+        if any(it["company"].lower() == s or it["company"].lower().startswith(s + " ") for s in skip):
+            continue
         jid = hashlib.sha256((it["company"] + "|" + it["title"] + "|" + it.get("location", "")).encode()).hexdigest()[:12]
-        it = dict(it, id=jid)
-        _, new, _ = upsert_job(con, cfg, it["company"], "jobright_alert", it)
+        _, new, _ = upsert_job(con, cfg, it["company"], it.get("source", "alert"), dict(it, id=jid))
         n += int(new)
+        known = con.execute("SELECT 1 FROM companies WHERE lower(name)=lower(?) OR lower(display_name)=lower(?)",
+                            (it["company"], it["company"])).fetchone()
+        if not known:
+            con.execute("INSERT INTO companies(name, display_name, priority, source) VALUES (?,?,2,'alert')",
+                        (it["company"], it["company"]))
+            new_companies += 1
     con.commit()
-    return n
+    return {"new_jobs": n, "new_companies_queued": new_companies, "unparsed": unparsed}
 
 
 def reevaluate(con, cfg):

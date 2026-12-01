@@ -14,6 +14,14 @@ Goal: never get an account banned again. Jobright suspended the account on Dec 1
 | Greenhouse / Lever / Ashby | Lowest (no account involved) | Official public job-board APIs, no login. Cached (ETag + hash). Greenhouse 600/day at 3s (it sent a 429 at ~1 req/s on Dec 1; breaker held it 24h), Lever 800/day and Ashby 1000/day at 1.5s. |
 | Gmail | Low | Drafts only. Never send. Cap 40 drafts/day. |
 
+## How we read data
+
+- Job alerts: read from Bhavuk's own Gmail (connector, read-only). Alert links are never opened.
+- Websites with his accounts (LinkedIn, Gmail web, Wellfound): read the way a person does, by looking at the page (screenshots or reading the visible page), one page at a time at human pace. No scripted DOM scraping, no bulk JavaScript extraction, no hidden API calls with his cookies. The only script allowed is the Gmail draft link fix, which edits his own draft.
+- Note: a site sees page loads, not whether we read by screenshot or text. Volume and pace are what keep an account safe, so the caps below still apply in full.
+- Public job-board APIs (Greenhouse, Lever, Ashby) are meant for programs and need no account; they are read directly, slowly.
+- Bulk reading and parsing (digest emails, long postings) can be handed to a helper model (a subagent); it gets the same rules: read-only, no links opened, no sends.
+
 ## Hard rules
 
 1. Every external action calls `python3 -m joe guard-check <site>` first and `guard-record` after. Refused means stop that site, no retry, no workaround.

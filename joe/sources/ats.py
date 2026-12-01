@@ -102,7 +102,7 @@ def discover(guard, name, max_tries=9):
             try:
                 r = fetch(guard, ats, URLS[ats].format(t=slug))
             except Blocked:
-                raise
+                continue  # that vendor is paused or capped; try the others, never force it
             if r.status == 200:
                 jobs = normalize(ats, r.json())
                 if jobs:

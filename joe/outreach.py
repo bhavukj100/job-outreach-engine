@@ -53,12 +53,14 @@ def check_final_html(html):
     return problems
 
 
-def next_jobs(con, limit=5, per_company=1):
+def next_jobs(con, limit=5, per_company=1, max_age_days=7):
+    """Freshest first: jobs first seen in the last max_age_days, best company score first."""
     rows = con.execute(
         "SELECT j.*, COALESCE(c.priority, 3) AS pr, COALESCE(c.defense, 0) AS defense FROM jobs j "
-        "LEFT JOIN companies c ON c.name=j.company WHERE j.status='eligible' "
+        "LEFT JOIN companies c ON c.name=j.company OR c.display_name=j.company WHERE j.status='eligible' "
+        "AND replace(replace(j.first_seen,'T',' '),'Z','') >= datetime('now', '-' || ? || ' days') "
         "AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.company=j.company AND k.status='contacted') "
-        "ORDER BY pr, j.first_seen DESC"
+        "ORDER BY j.first_seen DESC, pr", (max_age_days,)
     ).fetchall()
     out, seen = [], {}
     for r in rows:
