@@ -11,7 +11,7 @@ Goal: never get an account banned again. Jobright suspended the account on Dec 1
 | Wellfound | High | Only through a no-login Apify actor. Never Bhavuk's Wellfound login or cookies. 1 run/day. |
 | Apify | Depends on actor | Never run an actor that asks for LinkedIn/Wellfound cookies, a session, or a login. Public-data actors only. |
 | Hunter.io | Low | Free plan: 50 credits/month. Cap 5/day, 45/month (5 kept spare). |
-| Greenhouse / Lever / Ashby | Lowest | Official public job-board APIs, no login. Cached (ETag + body hash). Cap 300/day each. |
+| Greenhouse / Lever / Ashby | Lowest (no account involved) | Official public job-board APIs, no login. Cached (ETag + hash). Greenhouse 600/day at 3s (it sent a 429 at ~1 req/s on Dec 1; breaker held it 24h), Lever 800/day and Ashby 1000/day at 1.5s. |
 | Gmail | Low | Drafts only. Never send. Cap 40 drafts/day. |
 
 ## Hard rules

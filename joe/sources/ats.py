@@ -71,6 +71,8 @@ def job_text(guard, ats, token, job):
 
 def fetch_jobs(guard, ats, token):
     r = fetch(guard, ats, URLS[ats].format(t=token))
+    if r.status == 304:
+        return "unchanged", None
     if r.status != 200:
         return None, None
     import hashlib

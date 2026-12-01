@@ -23,15 +23,15 @@ safety:
 sites:
   jobright:                  # suspended Dec 1, 2026. Read alert EMAILS only, never the website.
     blocked: true
-  greenhouse:                # public Job Board API, no login
-    daily_cap: 1500
-    min_interval_s: 1.0
+  greenhouse:                # public Job Board API, no login. Returned 429 on Dec 1 at ~1 req/s: keep it slow.
+    daily_cap: 600
+    min_interval_s: 3.0
   lever:
     daily_cap: 800
-    min_interval_s: 1.0
+    min_interval_s: 1.5
   ashby:
     daily_cap: 1000
-    min_interval_s: 1.0
+    min_interval_s: 1.5
   wellfound_apify:           # no-login Apify actor only, never Bhavuk's Wellfound account
     daily_cap: 1             # one actor run per day
     min_interval_s: 0

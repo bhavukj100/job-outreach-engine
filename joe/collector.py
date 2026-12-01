@@ -130,6 +130,13 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
                 continue
             summary["boards"] += 1
             company = c["display_name"] or c["name"]
+            if jobs == "unchanged":
+                summary["unchanged"] += 1
+                con.execute("UPDATE companies SET last_checked=?, next_check=? WHERE name=?",
+                            (iso(), iso(now() + timedelta(days=next_interval_days(c, [1] * (c["de_jobs_open"] or 0)))),
+                             c["name"]))
+                con.commit()
+                continue
             if jobs is None:  # board gone (404): check rarely
                 con.execute("UPDATE companies SET misses=misses+1, last_checked=?, next_check=? WHERE name=?",
                             (iso(), iso(now() + timedelta(days=28)), c["name"]))

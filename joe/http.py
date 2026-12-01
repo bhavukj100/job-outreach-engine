@@ -1,7 +1,7 @@
 """Guarded, cached HTTP for public job-board APIs.
 
 Caching: conditional requests (ETag / Last-Modified) plus a body hash, so an
-unchanged board costs one cheap request and no re-processing.
+unchanged board costs one cheap request and no re-processing. Bodies are not stored.
 """
 import hashlib
 import json
@@ -58,7 +58,7 @@ def fetch(guard, site, url, opener=None, sleep=time.sleep):
             raise
         if status == 304 and cached:
             guard.record(site, "fetch", url, "304")
-            return FetchResult(200, cached["body"], False)
+            return FetchResult(304, None, False)
         if status in (401, 403, 429):
             guard.record(site, "fetch", url, str(status))
             guard.trip(site, f"HTTP {status} from {url}")
@@ -82,7 +82,7 @@ def fetch(guard, site, url, opener=None, sleep=time.sleep):
             "INSERT INTO http_cache(url, etag, last_modified, body_hash, body, fetched_at) VALUES (?,?,?,?,?,?) "
             "ON CONFLICT(url) DO UPDATE SET etag=excluded.etag, last_modified=excluded.last_modified, "
             "body_hash=excluded.body_hash, body=excluded.body, fetched_at=excluded.fetched_at",
-            (url, headers.get("ETag"), headers.get("Last-Modified"), h, body, iso()),
+            (url, headers.get("ETag"), headers.get("Last-Modified"), h, None, iso()),  # hash only, keeps the DB small
         )
         con.commit()
         return FetchResult(200, body, changed)

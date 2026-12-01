@@ -108,6 +108,11 @@ def test_cache_detects_unchanged(env):
     r2 = fetch(g, "greenhouse", "https://x/a", opener=op)
     assert r1.changed and not r2.changed
 
+    def op304(req, timeout):
+        assert req.get_header("If-none-match") == "abc"
+        raise urllib.error.HTTPError(req.full_url, 304, "nm", {}, io.BytesIO(b""))
+    assert fetch(g, "greenhouse", "https://x/a", opener=op304).status == 304
+
 
 def test_filters(env):
     cfg, *_ = env
