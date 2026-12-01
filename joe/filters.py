@@ -16,9 +16,13 @@ def _has(text, terms):
     return None
 
 
-def evaluate(job, targets):
+def evaluate(job, targets, company=None):
     """Return (eligible: bool, reason: str)."""
     title = job.get("title", "")
+    if company:  # "Observe by Snowflake" is not a Snowflake skill
+        for w in re.findall(r"[a-z0-9]+", company.lower()):
+            if len(w) > 3:
+                title = re.sub(r"\b" + re.escape(w) + r"\b", " ", title, flags=re.I)
     if not _has(title, targets.get("title_include", [])):
         return False, "title not a data role"
     bad = _has(title, targets.get("title_exclude", []))

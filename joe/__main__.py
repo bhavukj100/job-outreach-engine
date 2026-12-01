@@ -23,6 +23,7 @@ def main(argv=None):
     a = sub.add_parser("collect"); a.add_argument("--max-minutes", type=float); a.add_argument("--limit", type=int)
     sub.add_parser("seed")
     sub.add_parser("coverage")
+    sub.add_parser("reevaluate")
     a = sub.add_parser("ingest-alerts"); a.add_argument("file")
     a = sub.add_parser("next"); a.add_argument("--limit", type=int, default=5)
     a = sub.add_parser("add-person")
@@ -61,6 +62,8 @@ def main(argv=None):
             from . import seed
             collector.sync_companies(con, cfg)
             out({"boards_added": seed.seed_directory(con), "sponsor_matches": seed.apply_sponsors(con)})
+        elif args.cmd == "reevaluate":
+            out({"newly_skipped": collector.reevaluate(con, cfg)})
         elif args.cmd == "coverage":
             q = lambda sql: con.execute(sql).fetchone()[0]
             out({"boards_tracked": q("SELECT COUNT(*) FROM companies WHERE ats IN ('greenhouse','lever','ashby')"),

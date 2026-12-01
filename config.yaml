@@ -74,6 +74,22 @@ targets:
     - new grad
     - .net
     - c#
+    - frontend
+    - front-end
+    - front end
+    - support engineer
+    - sales
+    - solutions engineer
+    - solutions specialist
+    - specialist
+    - account
+    - recruiter
+    - designer
+    - product manager
+    - ios
+    - android
+    - principal
+    - distinguished
   hard_reject_terms:         # posting text that rules out an H-1B candidate
     - unable to sponsor
     - not able to sponsor
@@ -158,6 +174,19 @@ targets:
     - netherlands
     - amsterdam
     - israel
+    - ind -
+    - pune
+    - chennai
+    - hyderabad
+    - gurgaon
+    - noida
+    - mumbai
+    - serbia
+    - belgrade
+    - remote - emea
+    - emea
+    - apac
+    - latam
 
 skip_companies:              # Bhavuk's standing rules
   - Amazon

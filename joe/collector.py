@@ -21,7 +21,7 @@ def sync_companies(con, cfg):
 
 def upsert_job(con, cfg, company, source, j):
     key = f"{source}:{company.lower()}:{j['id']}"
-    ok, reason = evaluate(j, cfg.get("targets", {}))
+    ok, reason = evaluate(j, cfg.get("targets", {}), company)
     status = "eligible" if ok else "skipped"
     h = hashlib.sha256((j.get("title", "") + j.get("text", "")).encode()).hexdigest()[:16]
     row = con.execute("SELECT status FROM jobs WHERE key=?", (key,)).fetchone()
@@ -135,7 +135,7 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
                             (iso(), iso(now() + timedelta(days=28)), c["name"]))
                 con.commit()
                 continue
-            titled = [j for j in jobs if evaluate(dict(j, text=""), targets)[0]]
+            titled = [j for j in jobs if evaluate(dict(j, text=""), targets, company)[0]]
             if bhash == c["board_hash"]:
                 summary["unchanged"] += 1
             else:
@@ -173,5 +173,17 @@ def ingest_alerts(con, cfg, path):
         it = dict(it, id=jid)
         _, new, _ = upsert_job(con, cfg, it["company"], "jobright_alert", it)
         n += int(new)
+    con.commit()
+    return n
+
+
+def reevaluate(con, cfg):
+    """Re-apply title/location rules to open eligible jobs after a filter change (text rules ran at intake)."""
+    n = 0
+    for r in con.execute("SELECT key, company, title, location FROM jobs WHERE status='eligible'").fetchall():
+        ok, reason = evaluate({"title": r["title"], "location": r["location"], "text": ""}, cfg.get("targets", {}), r["company"])
+        if not ok:
+            con.execute("UPDATE jobs SET status='skipped', skip_reason=? WHERE key=?", (reason, r["key"]))
+            n += 1
     con.commit()
     return n
