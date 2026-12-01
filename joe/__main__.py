@@ -1,0 +1,104 @@
+"""CLI: python3 -m joe <command>
+
+Collector:  discover | collect | ingest-alerts FILE
+Outreach:   next [--limit N] | add-person ... | contacted EMAIL | render FIRST POSITION COMPANY | record-draft ...
+Safety:     guard-status | guard-check SITE | guard-record SITE KIND [URL] [STATUS] [NOTE] | guard-trip SITE REASON | guard-scan SITE FILE
+Data:       export PATH.xlsx | stats
+"""
+import argparse
+import json
+import sys
+
+from . import collector, outreach
+from .config import load_config
+from .db import connect
+from .export import export_xlsx
+from .guard import Blocked, Guard
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="joe")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("discover")
+    sub.add_parser("collect")
+    a = sub.add_parser("ingest-alerts"); a.add_argument("file")
+    a = sub.add_parser("next"); a.add_argument("--limit", type=int, default=5)
+    a = sub.add_parser("add-person")
+    for f in ("name", "company", "role", "contact_type"):
+        a.add_argument(f)
+    a.add_argument("--linkedin"); a.add_argument("--verified", action="store_true")
+    a.add_argument("--email"); a.add_argument("--email-source"); a.add_argument("--email-status")
+    a = sub.add_parser("contacted"); a.add_argument("email")
+    a = sub.add_parser("render"); a.add_argument("first"); a.add_argument("position"); a.add_argument("company")
+    a = sub.add_parser("check-html"); a.add_argument("file")
+    a = sub.add_parser("record-draft")
+    for f in ("job_key", "person_key", "gmail_draft_id", "resume"):
+        a.add_argument(f)
+    a = sub.add_parser("email-pattern"); a.add_argument("pattern"); a.add_argument("name"); a.add_argument("domain")
+    sub.add_parser("guard-status")
+    a = sub.add_parser("guard-check"); a.add_argument("site")
+    a = sub.add_parser("guard-record"); a.add_argument("site"); a.add_argument("kind")
+    a.add_argument("url", nargs="?", default=""); a.add_argument("status", nargs="?", default="ok"); a.add_argument("note", nargs="?", default="")
+    a = sub.add_parser("guard-trip"); a.add_argument("site"); a.add_argument("reason")
+    a = sub.add_parser("guard-scan"); a.add_argument("site"); a.add_argument("file")
+    a = sub.add_parser("export"); a.add_argument("path")
+    sub.add_parser("stats")
+    args = p.parse_args(argv)
+
+    cfg = load_config()
+    con = connect()
+    g = Guard(con, cfg)
+    out = lambda x: print(json.dumps(x, indent=2, default=str))
+
+    try:
+        if args.cmd == "discover":
+            collector.discover_all(g, con, cfg)
+        elif args.cmd == "collect":
+            out(collector.collect_boards(g, con, cfg))
+        elif args.cmd == "ingest-alerts":
+            out({"new": collector.ingest_alerts(con, cfg, args.file)})
+        elif args.cmd == "next":
+            out(outreach.next_jobs(con, args.limit))
+        elif args.cmd == "add-person":
+            out({"key": outreach.add_person(con, args.name, args.company, args.role, args.contact_type, args.linkedin,
+                                            args.verified, args.email, args.email_source, args.email_status)})
+        elif args.cmd == "contacted":
+            out({"contacted": outreach.already_contacted(con, email=args.email)})
+        elif args.cmd == "render":
+            print(json.dumps({"subject": outreach.subject(args.position, args.company),
+                              "plain": outreach.render_plain(args.first, args.position, args.company)}, indent=2))
+        elif args.cmd == "check-html":
+            probs = outreach.check_final_html(open(args.file, encoding="utf-8").read())
+            out({"ok": not probs, "problems": probs})
+            return 0 if not probs else 3
+        elif args.cmd == "record-draft":
+            outreach.record_draft(con, args.job_key, args.person_key, args.gmail_draft_id, args.resume)
+            out({"ok": True})
+        elif args.cmd == "email-pattern":
+            out({"email": outreach.apply_pattern(args.pattern, args.name, args.domain)})
+        elif args.cmd == "guard-status":
+            out(g.status())
+        elif args.cmd == "guard-check":
+            g.check(args.site)
+            out({"allowed": True, "site": args.site})
+        elif args.cmd == "guard-record":
+            g.record(args.site, args.kind, args.url, args.status, args.note)
+            out({"recorded": True})
+        elif args.cmd == "guard-trip":
+            out({"tripped_until": g.trip(args.site, args.reason)})
+        elif args.cmd == "guard-scan":
+            sig = g.scan(args.site, open(args.file, encoding="utf-8").read())
+            out({"stop_signal": sig})
+            return 2 if sig else 0
+        elif args.cmd == "export":
+            out({"written": export_xlsx(con, args.path)})
+        elif args.cmd == "stats":
+            out({r["status"]: r["n"] for r in con.execute("SELECT status, COUNT(*) n FROM jobs GROUP BY status")})
+    except Blocked as e:
+        out({"allowed": False, "blocked": str(e)})
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

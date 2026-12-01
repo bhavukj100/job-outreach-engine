@@ -1,0 +1,199 @@
+# job-outreach-engine configuration
+# Safety first: every external site has a budget. A site with blocked: true is never touched.
+
+safety:
+  # Any of these phrases in a page or API response trips the circuit breaker for that site.
+  stop_signals:
+    - captcha
+    - verify you are human
+    - unusual activity
+    - suspicious activity
+    - account has been suspended
+    - account has been restricted
+    - temporarily restricted
+    - temporarily limited
+    - too many requests
+    - rate limit
+    - violates our terms
+    - automated activity
+  breaker_hours: 24          # how long a tripped site stays off
+  max_retries: 2             # retries on 5xx only, with backoff
+  backoff_seconds: 5         # first retry wait, doubles each time
+
+sites:
+  jobright:                  # suspended Dec 1, 2026. Read alert EMAILS only, never the website.
+    blocked: true
+  greenhouse:                # public Job Board API, no login
+    daily_cap: 300
+    min_interval_s: 1.5
+  lever:
+    daily_cap: 300
+    min_interval_s: 1.5
+  ashby:
+    daily_cap: 300
+    min_interval_s: 1.5
+  wellfound_apify:           # no-login Apify actor only, never Bhavuk's Wellfound account
+    daily_cap: 1             # one actor run per day
+    min_interval_s: 0
+  linkedin:                  # profile/experience page views by the agent, human pace, never scraping
+    daily_cap: 30
+    min_interval_s: 40
+  hunter:                    # Hunter.io credits (free plan = 50/month)
+    daily_cap: 5
+    monthly_cap: 45
+    min_interval_s: 5
+  gmail_drafts:
+    daily_cap: 40
+    min_interval_s: 2
+
+targets:
+  title_include:
+    - data engineer
+    - analytics engineer
+    - data platform
+    - big data
+    - etl
+    - data architect
+    - data infrastructure
+    - software engineer, data
+    - software engineer - data
+    - software engineer (data)
+    - data engineering
+    - data warehouse
+    - spark
+    - databricks
+    - snowflake
+  title_exclude:             # manager-level JOBS are out of scope (people we email can be managers)
+    - manager
+    - director
+    - head of
+    - vice president
+    - vp
+    - intern
+    - junior
+    - new grad
+    - .net
+    - c#
+  hard_reject_terms:         # posting text that rules out an H-1B candidate
+    - unable to sponsor
+    - not able to sponsor
+    - will not sponsor
+    - cannot sponsor
+    - no sponsorship
+    - not eligible for sponsorship
+    - without sponsorship now or in the future
+    - without the need for sponsorship
+    - us citizens only
+    - u.s. citizens only
+    - must be a us citizen
+    - must be a u.s. citizen
+    - security clearance
+    - active clearance
+    - itar
+    - u.s. person
+    - us person
+  us_location_terms:
+    - united states
+    - usa
+    - us
+    - remote
+    - ", al"
+    - ", ak"
+    - ", az"
+    - ", ca"
+    - ", co"
+    - ", ct"
+    - ", dc"
+    - ", fl"
+    - ", ga"
+    - ", il"
+    - ", ma"
+    - ", md"
+    - ", mi"
+    - ", mn"
+    - ", nc"
+    - ", nj"
+    - ", ny"
+    - ", oh"
+    - ", or"
+    - ", pa"
+    - ", tx"
+    - ", ut"
+    - ", va"
+    - ", wa"
+    - new york
+    - san francisco
+    - seattle
+    - austin
+    - atlanta
+    - boston
+    - chicago
+    - denver
+    - los angeles
+  non_us_terms:
+    - canada
+    - toronto
+    - vancouver
+    - london
+    - united kingdom
+    - uk
+    - india
+    - bengaluru
+    - bangalore
+    - germany
+    - berlin
+    - paris
+    - france
+    - ireland
+    - dublin
+    - poland
+    - singapore
+    - australia
+    - sydney
+    - japan
+    - tokyo
+    - brazil
+    - mexico
+    - spain
+    - netherlands
+    - amsterdam
+    - israel
+
+skip_companies:              # Bhavuk's standing rules
+  - Amazon
+  - Carvana
+  - Sentara
+done_companies:              # finished, do not search again
+  - NVIDIA
+  - SpaceX
+
+# Priority list (Pre-IPO Companies Tier List 2026). ats/token are filled by `joe discover`.
+companies:
+  - {name: Figure, priority: 1}
+  - {name: Tenstorrent, priority: 1}
+  - {name: Saronic, priority: 1, defense: true}
+  - {name: Shield AI, priority: 1, defense: true, ats: none}   # 'shield' board is another company; lever 'shieldai' empty
+  - {name: Etched, priority: 1}
+  - {name: Lovable, priority: 1, ats: none}   # 'lovable' greenhouse board is an unrelated retailer
+  - {name: ElevenLabs, priority: 1}
+  - {name: Mercor, priority: 1}
+  - {name: Sierra, priority: 1}
+  - {name: Cognition, priority: 1}
+  - {name: Mistral, priority: 1}
+  - {name: Revolut, priority: 1}
+  - {name: Stripe, priority: 1}
+  - {name: Anduril, priority: 1, defense: true}
+  - {name: OpenAI, priority: 1}
+  - {name: Databricks, priority: 1}
+  - {name: Harvey, priority: 1}
+  - {name: Deel, priority: 1}
+  - {name: Ramp, priority: 1}
+  - {name: OpenEvidence, priority: 1}
+  - {name: Canva, priority: 1}
+  - {name: Epic Games, priority: 1}
+  - {name: Plaid, priority: 1}
+  - {name: Faire, priority: 1}
+  - {name: Checkout.com, priority: 1}
+  - {name: Cohere, priority: 1}
+  - {name: Perplexity, priority: 1}
+  - {name: Physical Intelligence, priority: 1}

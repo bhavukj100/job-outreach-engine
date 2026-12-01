@@ -1,0 +1,126 @@
+"""Outreach service helpers. External steps (LinkedIn checks, Hunter.io, Gmail drafts) are done by
+the agent with its tools, but every one of them is gated and logged here first."""
+import re
+
+from .db import iso
+
+PLAIN = """Hi {first},
+
+I hope you are doing well.
+
+I came across the {position} position at {company} and believe my background aligns well with what you are looking for. I'm interested in this opportunity.
+
+I have attached my resume for your review. I would love to connect and discuss the opportunity further!
+
+Best regards,
+Bhavuk Jain
+Phone: 470-929-4575"""
+
+LINKS = {
+    "github": ("https://github.com/bhavukj100", "github.com/bhavukj100"),
+    "portfolio": ("https://bhavukj100.github.io", "bhavukj100.github.io"),
+    "linkedin": ("https://www.linkedin.com/in/bhavukj100", "linkedin.com/in/bhavukj100"),
+}
+RETIRED = ["forward it to the hiring team", "interested in applying", "thank you for your time",
+           "aligns very well", "i am very interested", "google.com/url", "—"]
+
+
+def first_name(full):
+    return (full or "").strip().split()[0] if (full or "").strip() else ""
+
+
+def subject(position, company):
+    return f"Interest in {position} opportunity @ {company}"
+
+
+def render_plain(first, position, company):
+    return PLAIN.format(first=first, position=position, company=company)
+
+
+def check_text(text):
+    """Return the list of retired phrases found (must be empty)."""
+    low = (text or "").lower()
+    return [r for r in RETIRED if r in low]
+
+
+def check_final_html(html):
+    problems = check_text(html)
+    for key, (href, _) in LINKS.items():
+        if f'href="{href}"' not in html:
+            problems.append(f"missing {key} link")
+    if "<ul>" not in html:
+        problems.append("missing bullet list")
+    return problems
+
+
+def next_jobs(con, limit=5, per_company=1):
+    rows = con.execute(
+        "SELECT j.*, COALESCE(c.priority, 3) AS pr, COALESCE(c.defense, 0) AS defense FROM jobs j "
+        "LEFT JOIN companies c ON c.name=j.company WHERE j.status='eligible' "
+        "AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.company=j.company AND k.status='contacted') "
+        "ORDER BY pr, j.first_seen DESC"
+    ).fetchall()
+    out, seen = [], {}
+    for r in rows:
+        if seen.get(r["company"], 0) >= per_company:
+            continue
+        seen[r["company"]] = seen.get(r["company"], 0) + 1
+        out.append(dict(r))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def add_person(con, name, company, role, contact_type, linkedin_url=None, verified_current=False,
+               email=None, email_source=None, email_status=None):
+    key = (linkedin_url or f"{name.lower()}|{company.lower()}").rstrip("/")
+    con.execute(
+        "INSERT INTO people(key, name, first_name, company, role, contact_type, linkedin_url, verified_current, "
+        "verified_at, email, email_source, email_status, added_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(key) DO UPDATE SET role=excluded.role, verified_current=excluded.verified_current, "
+        "verified_at=excluded.verified_at, email=COALESCE(excluded.email, people.email), "
+        "email_source=COALESCE(excluded.email_source, people.email_source), "
+        "email_status=COALESCE(excluded.email_status, people.email_status)",
+        (key, name, first_name(name), company, role, contact_type, linkedin_url, int(verified_current),
+         iso() if verified_current else None, email, email_source, email_status, iso()),
+    )
+    con.commit()
+    return key
+
+
+def already_contacted(con, email=None, person_key=None):
+    if email:
+        r = con.execute(
+            "SELECT 1 FROM drafts d JOIN people p ON p.key=d.person_key WHERE lower(p.email)=lower(?) "
+            "AND d.status IN ('draft','sent')", (email,)).fetchone()
+        if r:
+            return True
+    if person_key:
+        r = con.execute("SELECT 1 FROM drafts WHERE person_key=? AND status IN ('draft','sent')", (person_key,)).fetchone()
+        if r:
+            return True
+    return False
+
+
+def record_draft(con, job_key, person_key, gmail_draft_id, resume):
+    con.execute(
+        "INSERT INTO drafts(job_key, person_key, gmail_draft_id, resume, created_at) VALUES (?,?,?,?,?) "
+        "ON CONFLICT(job_key, person_key) DO UPDATE SET gmail_draft_id=excluded.gmail_draft_id, resume=excluded.resume",
+        (job_key, person_key, gmail_draft_id, resume, iso()),
+    )
+    con.execute("UPDATE jobs SET status='contacted' WHERE key=?", (job_key,))
+    con.commit()
+
+
+EMAIL_PATTERNS = {
+    "first.last": "{f}.{l}", "flast": "{fi}{l}", "first": "{f}", "firstlast": "{f}{l}", "first_last": "{f}_{l}",
+}
+
+
+def apply_pattern(pattern, full_name, domain):
+    parts = [re.sub(r"[^a-z]", "", p.lower()) for p in full_name.split() if p]
+    if len(parts) < 2:
+        return None
+    f, l = parts[0], parts[-1]
+    tpl = EMAIL_PATTERNS.get(pattern)
+    return (tpl.format(f=f, l=l, fi=f[0]) + "@" + domain) if tpl else None
