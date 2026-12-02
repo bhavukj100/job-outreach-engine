@@ -236,3 +236,12 @@ def test_history_blocks_repeat_contacts(env):
     c = outreach.contact_check(con, "wes@fedex.com")
     assert c["ok_to_draft"] and c["others_at_company"] == ["ryan.wade@fedex.com"]
     assert not outreach.contact_check(con, "RYAN.WADE@fedex.com")["ok_to_draft"]
+
+
+def test_real_draft_after_test_draft_counts(env):
+    cfg, con, _, _ = env
+    pk = outreach.add_person(con, "Pat Lee", "Acme", "Recruiter", "Recruiter", email="pat@acme.com")
+    outreach.record_draft(con, "j1", pk, "d-test", "AWS", test=True)
+    assert not outreach.already_contacted(con, email="pat@acme.com")
+    outreach.record_draft(con, "j1", pk, "d-real", "AWS")
+    assert outreach.already_contacted(con, email="pat@acme.com")

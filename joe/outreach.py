@@ -141,7 +141,8 @@ def record_draft(con, job_key, person_key, gmail_draft_id, resume, test=False):
     """test=True records an end-to-end test draft (to Bhavuk himself) without marking the job contacted."""
     con.execute(
         "INSERT INTO drafts(job_key, person_key, gmail_draft_id, resume, created_at, status) VALUES (?,?,?,?,?,?) "
-        "ON CONFLICT(job_key, person_key) DO UPDATE SET gmail_draft_id=excluded.gmail_draft_id, resume=excluded.resume",
+        "ON CONFLICT(job_key, person_key) DO UPDATE SET gmail_draft_id=excluded.gmail_draft_id, resume=excluded.resume, "
+        "status=excluded.status, created_at=excluded.created_at",
         (job_key, person_key, gmail_draft_id, resume, iso(), "test" if test else "draft"),
     )
     if not test:
