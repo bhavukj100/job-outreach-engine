@@ -3,7 +3,7 @@ import html
 import re
 
 from ..guard import Blocked
-from ..http import fetch
+from ..http import FetchError, fetch
 
 URLS = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{t}/jobs",
@@ -20,22 +20,30 @@ def strip_html(s):
 
 def normalize(ats, data):
     out = []
+    if ats == "lever" and not isinstance(data, list):
+        return out
+    if ats != "lever" and not isinstance(data, dict):
+        return out
     if ats == "greenhouse":
-        for j in (data or {}).get("jobs", []):
+        for j in data.get("jobs") or []:
+            if not isinstance(j, dict):
+                continue
             out.append({
-                "id": str(j.get("id")),
-                "title": j.get("title", ""),
-                "location": (j.get("location") or {}).get("name", ""),
-                "url": j.get("absolute_url", ""),
+                "id": str(j["id"]) if j.get("id") is not None else "",
+                "title": j.get("title") or "",
+                "location": (j.get("location") or {}).get("name") or "",
+                "url": j.get("absolute_url") or "",
                 "posted_at": j.get("first_published") or j.get("updated_at"),
                 "text": strip_html(j.get("content", "")),
             })
     elif ats == "lever":
-        for j in data or []:
+        for j in data:
+            if not isinstance(j, dict):
+                continue
             cats = j.get("categories") or {}
             out.append({
-                "id": j.get("id", ""),
-                "title": j.get("text", ""),
+                "id": j.get("id") or "",
+                "title": j.get("text") or "",
                 "location": cats.get("location", "") or ", ".join(cats.get("allLocations") or []),
                 "url": j.get("hostedUrl", ""),
                 "posted_at": j.get("createdAt"),
@@ -43,12 +51,14 @@ def normalize(ats, data):
                 + " ".join(strip_html(x.get("content", "")) for x in j.get("lists", [])),
             })
     elif ats == "ashby":
-        for j in (data or {}).get("jobs", []):
-            loc = j.get("location", "")
+        for j in data.get("jobs") or []:
+            if not isinstance(j, dict):
+                continue
+            loc = j.get("location") or ""
             sec = ", ".join(x.get("location", "") for x in j.get("secondaryLocations") or [])
             out.append({
-                "id": j.get("id", ""),
-                "title": j.get("title", ""),
+                "id": j.get("id") or "",
+                "title": j.get("title") or "",
                 "location": loc + ((", " + sec) if sec else ""),
                 "url": j.get("jobUrl", ""),
                 "posted_at": j.get("publishedAt"),
@@ -73,10 +83,13 @@ def fetch_jobs(guard, ats, token):
     r = fetch(guard, ats, URLS[ats].format(t=token))
     if r.status == 304:
         return "unchanged", None
-    if r.status != 200:
-        return None, None
+    if r.status == 404:
+        return None, None                  # board does not exist
+    data = r.json() if r.status == 200 else None
+    if data is None:
+        return "transient", None           # 5xx or broken JSON: try again next run, no penalty
     import hashlib
-    return normalize(ats, r.json()), hashlib.sha256(r.body.encode()).hexdigest()
+    return [j for j in normalize(ats, data) if j["id"] and j["title"]], hashlib.sha256(r.body.encode()).hexdigest()
 
 
 def slug_candidates(name):
@@ -103,6 +116,8 @@ def discover(guard, name, max_tries=9):
                 r = fetch(guard, ats, URLS[ats].format(t=slug))
             except Blocked:
                 continue  # that vendor is paused or capped; try the others, never force it
+            except FetchError:
+                continue
             if r.status == 200:
                 jobs = normalize(ats, r.json())
                 if jobs:

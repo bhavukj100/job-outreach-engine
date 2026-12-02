@@ -5,6 +5,7 @@ import json
 from .db import iso
 from .filters import evaluate
 from .guard import Blocked
+from .http import FetchError
 from .sources import ats as ats_src
 
 
@@ -146,13 +147,17 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
             c = q.pop(0)
             try:
                 jobs, bhash = ats_src.fetch_jobs(guard, c["ats"], c["token"])
-            except Blocked as e:
+            except (Blocked, FetchError) as e:  # caps/breaker, or the network is down: stop this vendor for the run
                 summary["stopped"][site] = str(e)
                 log(f"STOP {site}: {e}")
                 done_sites.add(site)
                 continue
             summary["boards"] += 1
             company = c["display_name"] or c["name"]
+            if jobs == "transient":
+                summary.setdefault("transient", 0)
+                summary["transient"] += 1
+                continue
             if jobs == "unchanged":
                 summary["unchanged"] += 1
                 con.execute("UPDATE companies SET last_checked=?, next_check=? WHERE name=?",
@@ -177,7 +182,7 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
                     if not known:
                         try:
                             j["text"] = ats_src.job_text(guard, c["ats"], c["token"], j)
-                        except Blocked as e:
+                        except (Blocked, FetchError) as e:
                             summary["stopped"][site] = str(e)
                             break
                     _, new, ok = upsert_job(con, cfg, company, c["ats"], j)

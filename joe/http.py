@@ -17,6 +17,10 @@ UA = "job-outreach-engine/0.1 (personal job search" + (
     "; " + os.environ["JOE_CONTACT"] if os.environ.get("JOE_CONTACT") else "") + ")"
 
 
+class FetchError(Exception):
+    """Network trouble (timeout, DNS, connection reset). Not the site's fault, not a reason to trip the breaker."""
+
+
 class FetchResult:
     def __init__(self, status, body, changed):
         self.status = status
@@ -24,10 +28,14 @@ class FetchResult:
         self.changed = changed
 
     def json(self):
-        return json.loads(self.body) if self.body else None
+        """None when the body is missing or not valid JSON."""
+        try:
+            return json.loads(self.body) if self.body else None
+        except ValueError:
+            return None
 
 
-def fetch(guard, site, url, opener=None, sleep=time.sleep):
+def fetch(guard, site, url, opener=None, sleep=None):
     """Fetch url through the guard. Returns FetchResult; raises Blocked on refusal or stop signal."""
     con = guard.con
     safety = guard.cfg.get("safety", {})
@@ -35,6 +43,7 @@ def fetch(guard, site, url, opener=None, sleep=time.sleep):
     backoff = float(safety.get("backoff_seconds", 5))
     cached = con.execute("SELECT * FROM http_cache WHERE url=?", (url,)).fetchone()
     open_ = opener or urllib.request.urlopen
+    sleep = sleep or time.sleep
     attempt = 0
     while True:
         guard.check(site)
@@ -55,7 +64,10 @@ def fetch(guard, site, url, opener=None, sleep=time.sleep):
             headers = e.headers
         except urllib.error.URLError as e:
             guard.record(site, "fetch", url, "error", str(e.reason)[:200])
-            raise
+            raise FetchError(f"{site}: network error {e.reason}") from e
+        except OSError as e:  # read timeout / connection reset mid-body
+            guard.record(site, "fetch", url, "error", str(e)[:200])
+            raise FetchError(f"{site}: network error {e}") from e
         if status == 304 and cached:
             guard.record(site, "fetch", url, "304")
             return FetchResult(304, None, False)

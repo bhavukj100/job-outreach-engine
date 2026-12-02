@@ -18,7 +18,7 @@ def _has(text, terms):
 
 def evaluate(job, targets, company=None):
     """Return (eligible: bool, reason: str)."""
-    title = job.get("title", "")
+    title = job.get("title") or ""
     if company:  # "Observe by Snowflake" is not a Snowflake skill
         for w in re.findall(r"[a-z0-9]+", company.lower()):
             if len(w) > 3:
@@ -28,7 +28,7 @@ def evaluate(job, targets, company=None):
     bad = _has(title, targets.get("title_exclude", []))
     if bad:
         return False, f"title excluded ({bad})"
-    loc = job.get("location", "") or ""
+    loc = job.get("location") or ""
     if loc:
         us = _has(loc, targets.get("us_location_terms", []))
         non_us = _has(loc, targets.get("non_us_terms", []))
@@ -40,7 +40,7 @@ def evaluate(job, targets, company=None):
     max_age = targets.get("max_age_days", 14)
     if age is not None and age > max_age:
         return False, f"stale: posted {int(age)} days ago"
-    blocker = _has(job.get("text", ""), targets.get("hard_reject_terms", []))
+    blocker = _has(job.get("text") or "", targets.get("hard_reject_terms", []))
     if blocker:
         return False, f"posting says '{blocker}'"
     return True, "ok"
