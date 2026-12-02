@@ -9,7 +9,7 @@ Each entry: what was decided, why, and what it costs. Newest last.
 | 3 | Dec 1 | SQLite in one file | Small data (2.4 MB), zero setup, easy to inspect and back up | Not for many writers at once (only one runs at a time) |
 | 4 | Dec 1 | Safety guard in front of every external call | No ban again; every request capped, paced and logged | Slower collection |
 | 5 | Dec 1 | Official public job-board APIs (Greenhouse, Lever, Ashby) | No login, meant for programs, nothing tied to Bhavuk's accounts | Misses companies on Workday and other systems |
-| 6 | Dec 1 | Company universe from a public board directory (9,900) instead of a hand list | A 28-company list was too small | Directory is third-party and 4 months old; about 9% of boards were dead |
+| 6 | Dec 1 | Company universe from a public directory of 9,945 board addresses (Jul-Aug 2026) instead of a hand list | A 28-company list was too small | Directory is third-party and 4 months old; about 9% of boards were dead |
 | 7 | Dec 1 | Rank (not filter) companies by DOL FY2026 H-1B data | Known sponsors and transfer-friendly employers first | Name matching is fuzzy; only affects order |
 | 8 | Dec 1 | Collector runs on GitHub Actions | Zero Claude tokens, runs without the Mac | Uses GitHub free minutes (~1,200 of 2,000 a month) |
 | 9 | Dec 1 | Database saved on git branch `state`, replaced each run | Next run continues where the last stopped; no extra service | Only the latest copy is kept on that branch |
