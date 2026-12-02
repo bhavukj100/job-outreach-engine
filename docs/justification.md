@@ -14,7 +14,7 @@
 - The scheduled collector has not yet had a run with fresh daily caps (first: Dec 2, 6:13 AM ET).
 
 ## Testing report (as of Dec 1, 2026)
-**Automated: 33 tests, all passing; run on every push and before every scheduled collection.**
+**Automated: 37 tests, all passing; run on every push and before every scheduled collection.**
 
 | Area | Tests | What is proven |
 |---|---|---|
@@ -37,5 +37,7 @@
 - GitHub Actions run: all steps passed (it checked 0 boards because the day's caps were already used).
 
 **Smoke test, Dec 1 at 9:40 PM:** all 9 stages ran live. Collector on GitHub (466 boards in 6 min, 8 new jobs), alert intake (6 new jobs), job pick (Stripe), LinkedIn (2 page views), email via public pattern, 2 real drafts verified in Gmail, recorded, state and dashboard saved. Gap found and closed: email finding. Gap found and accepted: Workday blocked.
+
+**Test round, Dec 1, 10 PM:** 12 jobs, 8 drafts first pass; Hunter then checked 10 addresses: 6 confirmed, 2 corrected (drafts recreated), 1 not found, 1 rejected (look-alike domain). Found and fixed: alert jobs used before verification; test-then-real draft label; drafts recorded against unknown people; India-only LinkedIn results.
 
 **Bugs found by testing and fixed:** cache skipping unchanged boards wrongly; "intern" matching "Internals"; two companies matched to the wrong boards; 676 MB database from stored pages; freshness measured by first-seen date; five crash bugs from bad network answers.

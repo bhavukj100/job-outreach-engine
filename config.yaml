@@ -40,8 +40,8 @@ sites:
   linkedin:                  # profile/experience page views by the agent, human pace, never scraping
     daily_cap: 30
     min_interval_s: 40
-  hunter:                    # Hunter.io credits (free plan = 50/month)
-    daily_cap: 5
+  hunter:                    # Hunter.io credits (free plan = 50/month); used through the Hunter connector
+    daily_cap: 12
     monthly_cap: 45
     min_interval_s: 5
   gmail_drafts:

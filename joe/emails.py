@@ -114,3 +114,10 @@ def hunter_verify(guard, email, opener=None):
             guard.trip("hunter", f"HTTP {e.code}")
         return None
     return {"email": email, "result": d.get("result") or d.get("status"), "score": d.get("score")}
+
+
+def domain_ok(email, company_domain):
+    """Reject any address outside the company's own domain (Hunter once returned roblox.ru.net for Roblox)."""
+    d = (email or "").lower().rsplit("@", 1)[-1]
+    c = (company_domain or "").lower()
+    return bool(d) and (d == c or d.endswith("." + c))

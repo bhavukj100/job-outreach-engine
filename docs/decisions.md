@@ -24,4 +24,7 @@ Each entry: what was decided, why, and what it costs. Newest last.
 | 18 | Dec 1 | Re-use the existing "Job Outreach Command Center" dashboard | Fewer artifacts | Old Jobright-era tables removed from it |
 | 19 | Dec 2 | Do not use Workday job boards | Our first single test request got a 429; the safety rule says stop | Big companies (Amex, banks) reach us only through alert emails |
 | 20 | Dec 2 | Email addresses: Hunter.io when Bhavuk adds a key; otherwise the company's pattern from public pages, cached per domain | Hunter.io needs an account only Bhavuk can create | Pattern emails are unverified; first-name-only formats can collide; every one is marked and shown before sending; a bounce lowers trust in that pattern |
+| 21 | Dec 2 | Use the Hunter connector (Email Finder, Email Verifier, Domain Search) before any pattern | Bhavuk's own Hunter account; addresses checked against the mail server | Free plan: 50 credits a month (1 per address found) |
+| 22 | Dec 2 | Reject any address outside the company's own domain | Hunter returned alexsantosh@roblox.ru.net for a Roblox recruiter | A real address on an odd domain would be skipped |
+| 23 | Dec 2 | Always run the contact check before creating a draft | A duplicate Kiara draft was created because the check was skipped | One extra command per draft |
 

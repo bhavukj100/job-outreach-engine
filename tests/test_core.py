@@ -261,3 +261,11 @@ def test_hunter_verify_uses_guard_and_key(env, monkeypatch):
     assert emails.hunter_verify(g, "a@b.com", opener=op)["result"] == "deliverable"
     assert con.execute("SELECT COUNT(*) FROM requests WHERE site='hunter'").fetchone()[0] == 1
     assert "k" not in con.execute("SELECT url FROM requests WHERE site='hunter'").fetchone()[0]  # key never logged
+
+
+def test_reject_lookalike_domains():
+    from joe.emails import domain_ok
+    assert domain_ok("salex@roblox.com", "roblox.com")
+    assert domain_ok("a@corp.roblox.com", "roblox.com")
+    assert not domain_ok("alexsantosh@roblox.ru.net", "roblox.com")
+    assert not domain_ok("x@notroblox.com", "roblox.com")
