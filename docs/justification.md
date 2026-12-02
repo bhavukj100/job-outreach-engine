@@ -14,7 +14,7 @@
 - The scheduled collector has not yet had a run with fresh daily caps (first: Dec 2, 6:13 AM ET).
 
 ## Testing report (as of Dec 1, 2026)
-**Automated: 32 tests, all passing; run on every push and before every scheduled collection.**
+**Automated: 33 tests, all passing; run on every push and before every scheduled collection.**
 
 | Area | Tests | What is proven |
 |---|---|---|
@@ -26,6 +26,7 @@
 | Collector end to end (fake boards) | 7 | Correct keep/skip; descriptions only for new data jobs; second run same day makes no requests; removed postings closed; contacted job never touched; 429 on one vendor does not stop others; dead boards dropped and alert jobs expire; dry run makes no requests; board discovery |
 | Break-it (fake failures) | 8 | Captcha page with HTTP 200 trips the pause; broken JSON, 5xx, network down, read timeout and junk fields no longer crash a run or wrongly drop a board (5 bugs found and fixed) |
 | Alert emails | 1 | Jobright and LinkedIn subjects parsed; skip and done companies ignored; new companies queued |
+| Email addresses | 1 | Pattern applied per domain; trusted only with 2+ agreeing sources and no bounces; a bounce lowers trust; Hunter never called without a key |
 | Outreach | 2 | Template matches the final format; drafts idempotent; same email never contacted twice |
 | Data loading | 3 | Board directory and H-1B data load; Excel export; database save and load through a git remote |
 
@@ -34,5 +35,7 @@
 - Live alert intake: 124 jobs from 7 days of emails.
 - One real test draft to Bhavuk's own address: picked job, rendered template, attached resume, real links added in Gmail web, verified through Gmail, recorded as a test so the job stays open.
 - GitHub Actions run: all steps passed (it checked 0 boards because the day's caps were already used).
+
+**Smoke test, Dec 1 at 9:40 PM:** all 9 stages ran live. Collector on GitHub (466 boards in 6 min, 8 new jobs), alert intake (6 new jobs), job pick (Stripe), LinkedIn (2 page views), email via public pattern, 2 real drafts verified in Gmail, recorded, state and dashboard saved. Gap found and closed: email finding. Gap found and accepted: Workday blocked.
 
 **Bugs found by testing and fixed:** cache skipping unchanged boards wrongly; "intern" matching "Internals"; two companies matched to the wrong boards; 676 MB database from stored pages; freshness measured by first-seen date; five crash bugs from bad network answers.

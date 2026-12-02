@@ -32,6 +32,8 @@ sites:
   ashby:
     daily_cap: 1000
     min_interval_s: 1.5
+  workday:                   # NOT USED: answered our first single test request with 429 (Dec 2). Big companies come via alert emails.
+    blocked: true
   wellfound_apify:           # no-login Apify actor only, never Bhavuk's Wellfound account
     daily_cap: 1             # one actor run per day
     min_interval_s: 0

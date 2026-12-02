@@ -204,3 +204,19 @@ def test_alert_subjects_and_universe_growth(env, tmp_path):
     r = collector.ingest_alerts(con, cfg, str(f))
     assert r["new_jobs"] == 1 and r["new_companies_queued"] == 1  # Carvana is on the skip list
     assert outreach.next_jobs(con)[0]["company"] == "Home Depot"
+
+
+def test_email_patterns_and_bounces(env):
+    from joe import emails
+    cfg, con, g, _ = env
+    assert emails.guess(con, "Pilar Lauren Wilsie", "stripe.com") is None
+    emails.set_pattern(con, "stripe.com", "first", 0.6, "addtocrm, mailmo", agree=2)
+    r = emails.guess(con, "Pilar Lauren Wilsie", "stripe.com")
+    assert r["email"] == "pilar@stripe.com" and r["status"] == "pattern"
+    emails.set_pattern(con, "acme.com", "flast", 0.4, "one site")
+    assert emails.guess(con, "Jane Q Doe", "acme.com") == {"email": "jdoe@acme.com", "status": "guessed",
+                                                          "why": "flast used by about 40% at acme.com (one site)"}
+    outreach.add_person(con, "Pilar Lauren Wilsie", "Stripe", "Recruiter", "Recruiter", email="pilar@stripe.com")
+    emails.mark_bounced(con, "pilar@stripe.com")
+    assert emails.guess(con, "Ann Lee", "stripe.com")["status"] == "guessed"   # a bounce lowers trust
+    assert emails.hunter_find(g, "A", "B", "x.com") is None                    # no key set: never called

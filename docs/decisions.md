@@ -22,3 +22,6 @@ Each entry: what was decided, why, and what it costs. Newest last.
 | 16 | Dec 1 | No deliberate load-testing of any site | That is abuse of someone else's service | Limits learned from docs, headers and real answers only |
 | 17 | Dec 1 | Re-use career-ops company list (19 boards, priority 2) | Bhavuk's own data, idle since May; avoids starting over | Slight bias toward data-tooling companies in check order only |
 | 18 | Dec 1 | Re-use the existing "Job Outreach Command Center" dashboard | Fewer artifacts | Old Jobright-era tables removed from it |
+| 19 | Dec 2 | Do not use Workday job boards | Our first single test request got a 429; the safety rule says stop | Big companies (Amex, banks) reach us only through alert emails |
+| 20 | Dec 2 | Email addresses: Hunter.io when Bhavuk adds a key; otherwise the company's pattern from public pages, cached per domain | Hunter.io needs an account only Bhavuk can create | Pattern emails are unverified; first-name-only formats can collide; every one is marked and shown before sending; a bounce lowers trust in that pattern |
+
