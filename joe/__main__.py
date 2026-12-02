@@ -148,6 +148,9 @@ def main(argv=None):
     except Blocked as e:
         out({"allowed": False, "blocked": str(e)})
         return 2
+    except ValueError as e:
+        out({"ok": False, "error": str(e)})
+        return 4
     return 0
 
 

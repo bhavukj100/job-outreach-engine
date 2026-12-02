@@ -139,6 +139,10 @@ def already_contacted(con, email=None, person_key=None):
 
 def record_draft(con, job_key, person_key, gmail_draft_id, resume, test=False):
     """test=True records an end-to-end test draft (to Bhavuk himself) without marking the job contacted."""
+    if not con.execute("SELECT 1 FROM people WHERE key=?", (person_key,)).fetchone():
+        raise ValueError(f"unknown person {person_key!r}: add-person first (keys are case and space sensitive)")
+    if not con.execute("SELECT 1 FROM jobs WHERE key=?", (job_key,)).fetchone():
+        raise ValueError(f"unknown job {job_key!r}")
     con.execute(
         "INSERT INTO drafts(job_key, person_key, gmail_draft_id, resume, created_at, status) VALUES (?,?,?,?,?,?) "
         "ON CONFLICT(job_key, person_key) DO UPDATE SET gmail_draft_id=excluded.gmail_draft_id, resume=excluded.resume, "

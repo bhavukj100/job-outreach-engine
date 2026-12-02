@@ -240,7 +240,11 @@ def test_history_blocks_repeat_contacts(env):
 
 def test_real_draft_after_test_draft_counts(env):
     cfg, con, _, _ = env
+    import pytest as _p
+    con.execute("INSERT INTO jobs(key, company, title, status) VALUES ('j1','Acme','Data Engineer','eligible')")
     pk = outreach.add_person(con, "Pat Lee", "Acme", "Recruiter", "Recruiter", email="pat@acme.com")
+    with _p.raises(ValueError):
+        outreach.record_draft(con, "j1", pk.replace(" ", ""), "d-x", "AWS")
     outreach.record_draft(con, "j1", pk, "d-test", "AWS", test=True)
     assert not outreach.already_contacted(con, email="pat@acme.com")
     outreach.record_draft(con, "j1", pk, "d-real", "AWS")
