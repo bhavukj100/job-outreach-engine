@@ -83,8 +83,8 @@ def score(c):
     if (c["sponsor_all"] or 0) > 3000:  # mega-brands: huge applicant pools, lowest odds
         s -= 40
     s += min(c["de_jobs_open"] or 0, 3) * 10  # capped: a board with 40 data jobs is a reposter, not a better employer
-    if (c["sponsor_dep"] or 0) > 0.5:
-        s -= 40
+    # Dec 2: Bhavuk wants any job now; staffing and consulting firms (H-1B dependent) do transfers fast,
+    # so they are no longer ranked down.
     return s
 
 
