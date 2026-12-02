@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install pyyaml openpyxl
+      - run: pip install pytest && python3 -m pytest -q   # never collect with broken code
       - run: tools/state.sh pull
       - name: Seed (first run only)
         run: |
