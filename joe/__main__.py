@@ -47,6 +47,7 @@ def main(argv=None):
     a = sub.add_parser("guard-trip"); a.add_argument("site"); a.add_argument("reason")
     a = sub.add_parser("guard-scan"); a.add_argument("site"); a.add_argument("file")
     a = sub.add_parser("export"); a.add_argument("path")
+    a = sub.add_parser("export-dashboard"); a.add_argument("out_dir")
     sub.add_parser("stats")
     args = p.parse_args(argv)
 
@@ -113,6 +114,9 @@ def main(argv=None):
             sig = g.scan(args.site, open(args.file, encoding="utf-8").read())
             out({"stop_signal": sig})
             return 2 if sig else 0
+        elif args.cmd == "export-dashboard":
+            from .export import export_dashboard
+            out(export_dashboard(con, cfg, args.out_dir))
         elif args.cmd == "export":
             out({"written": export_xlsx(con, args.path)})
         elif args.cmd == "stats":
