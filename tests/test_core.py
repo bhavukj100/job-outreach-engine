@@ -149,6 +149,17 @@ def test_outreach_flow_idempotent(env):
     assert con.execute("SELECT status FROM jobs WHERE key=?", (k,)).fetchone()[0] == "contacted"
 
 
+def test_freshness_tiers(env):
+    from datetime import datetime, timezone, timedelta
+    cfg, con, _, _ = env
+    collector.sync_companies(con, cfg)
+    ago = lambda d: (datetime.now(timezone.utc) - timedelta(days=d)).isoformat()
+    for name, d in [("Old", 25), ("Week", 6), ("Fresh", 1), ("TooOld", 45)]:
+        collector.upsert_job(con, cfg, name, "lever", {"id": name, "title": "Data Engineer", "location": "Remote - US",
+                                                         "text": "", "posted_at": ago(d)})
+    assert [j["company"] for j in outreach.next_jobs(con, limit=10)] == ["Fresh", "Week", "Old"]
+
+
 def test_template_is_final_format():
     body = outreach.render_plain("Jane", "Data Engineer", "Stripe")
     assert outreach.check_text(body) == []

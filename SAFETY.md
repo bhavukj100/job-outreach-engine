@@ -24,6 +24,8 @@ Goal: never get an account banned again. Jobright suspended the account on Dec 1
 
 ## Hard rules
 
+0. New site or raised limit: start slow (5s gap, small cap) and raise only after a full week with zero 429s. Never speed up to "finish faster".
+
 1. Every external action calls `python3 -m joe guard-check <site>` first and `guard-record` after. Refused means stop that site, no retry, no workaround.
 2. Any of these on any page trips the breaker for 24h: captcha, "verify you are human", "unusual activity", "suspicious activity", "restricted", "suspended", "too many requests", "rate limit", "automated activity", HTTP 401/403/429. Then tell Bhavuk.
 3. Never type passwords, never create accounts, never accept terms, never hand cookies to third-party tools.
