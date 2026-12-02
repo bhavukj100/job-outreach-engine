@@ -3,7 +3,10 @@ name: collector
 on:
   schedule:
     - cron: "13 11 * * 1-5"   # 6:13 AM Eastern (11:13 UTC), weekdays
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      max_minutes: {description: "Collect for at most N minutes", default: "40"}
+      discover_limit: {description: "Find boards for at most N new companies", default: "30"}
 permissions:
   contents: write              # only to save the database to the `state` branch
 concurrency: collector         # never two runs at once
@@ -28,9 +31,9 @@ jobs:
           PY
       - run: python3 -m joe guard-status
       - name: Discover boards for new companies from alerts
-        run: python3 -m joe discover --limit 30 || true
+        run: python3 -m joe discover --limit ${{ github.event.inputs.discover_limit || 30 }} || true
       - name: Collect (stops itself at caps, time limit, or any 429)
-        run: python3 -m joe collect --max-minutes 40 || true
+        run: python3 -m joe collect --max-minutes ${{ github.event.inputs.max_minutes || 40 }} || true
       - run: python3 -m joe coverage
       - name: Save state
         if: always()
