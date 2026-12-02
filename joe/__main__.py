@@ -21,6 +21,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("discover"); a.add_argument("--limit", type=int)
     a = sub.add_parser("collect"); a.add_argument("--max-minutes", type=float); a.add_argument("--limit", type=int)
+    a.add_argument("--dry-run", action="store_true", help="show what would be checked; no requests, no writes")
     sub.add_parser("seed")
     sub.add_parser("coverage")
     sub.add_parser("reevaluate")
@@ -37,6 +38,7 @@ def main(argv=None):
     a = sub.add_parser("record-draft")
     for f in ("job_key", "person_key", "gmail_draft_id", "resume"):
         a.add_argument(f)
+    a.add_argument("--test", action="store_true")
     a = sub.add_parser("email-pattern"); a.add_argument("pattern"); a.add_argument("name"); a.add_argument("domain")
     sub.add_parser("guard-status")
     a = sub.add_parser("guard-check"); a.add_argument("site")
@@ -57,7 +59,10 @@ def main(argv=None):
         if args.cmd == "discover":
             collector.discover_all(g, con, cfg, limit=args.limit)
         elif args.cmd == "collect":
-            out(collector.collect_boards(g, con, cfg, max_minutes=args.max_minutes, limit=args.limit))
+            if args.dry_run:
+                out(collector.plan(con, cfg, limit=args.limit or 20))
+            else:
+                out(collector.collect_boards(g, con, cfg, max_minutes=args.max_minutes, limit=args.limit))
         elif args.cmd == "seed":
             from . import seed
             collector.sync_companies(con, cfg)
@@ -90,7 +95,7 @@ def main(argv=None):
             out({"ok": not probs, "problems": probs})
             return 0 if not probs else 3
         elif args.cmd == "record-draft":
-            outreach.record_draft(con, args.job_key, args.person_key, args.gmail_draft_id, args.resume)
+            outreach.record_draft(con, args.job_key, args.person_key, args.gmail_draft_id, args.resume, test=args.test)
             out({"ok": True})
         elif args.cmd == "email-pattern":
             out({"email": outreach.apply_pattern(args.pattern, args.name, args.domain)})

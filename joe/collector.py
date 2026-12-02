@@ -94,6 +94,15 @@ def due_companies(con, cfg, now_iso):
     return sorted(rows, key=score, reverse=True)
 
 
+def plan(con, cfg, limit=20):
+    """Dry run: which boards would be checked next and why. Makes no network requests."""
+    out = []
+    for c in due_companies(con, cfg, iso())[:limit]:
+        out.append({"company": c["display_name"] or c["name"], "ats": c["ats"], "token": c["token"],
+                    "score": round(score(c), 1), "sponsor_de": c["sponsor_de"], "last_checked": c["last_checked"]})
+    return out
+
+
 def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
     """Check due boards, best first, round-robin across vendors so per-site pacing overlaps.
     Stops cleanly at the time limit, a cap, or any safety stop."""
