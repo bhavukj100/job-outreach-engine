@@ -18,14 +18,15 @@
 
 | Area | Tests | What is proven |
 |---|---|---|
-| Safety guard | 6 | Jobright and unknown sites refused; daily and monthly caps; pacing gap; stop words and 429 trip the 24 h pause; captcha page with HTTP 200 trips it too |
+| Safety guard | 6 | Jobright and unknown sites refused; daily and monthly caps; pacing gap; stop words and 429 trip the 24 h pause |
 | Caching | 1 | Unchanged board costs one request; 304 handled |
-| Filters | 4 | Data titles only; manager, intern, frontend, sales out; non-US out; sponsorship, clearance, ITAR wording out; company name not read as a skill |
-| Freshness | 2 | Posting older than 30 days marked stale; order is 0-3, 4-7, 15-30 days; over 30 never offered |
-| Collector end to end (fake boards) | 8 | Correct keep/skip; only new data jobs fetch descriptions; second run same day makes no requests; removed postings closed; contacted job never touched; 429 on one vendor does not stop others; dead boards dropped; dry run makes no requests |
-| Break-it (fake failures) | 8 | Broken JSON, 5xx errors, network down, read timeout and junk fields no longer crash a run or wrongly drop a board (5 bugs found and fixed) |
-| Alert emails | 2 | Jobright and LinkedIn subjects parsed; skip and done companies ignored; new companies queued |
-| Outreach | 2 | Template matches the final format; drafts are idempotent; same email never contacted twice |
+| Filters | 1 | Data titles only; manager, intern, frontend, sales out; non-US out; sponsorship, clearance, ITAR wording out; company name not read as a skill |
+| Freshness | 1 | Over 30 days marked stale and never offered; order is 0-3, 4-7, 15-30 days |
+| Ranking and scheduling | 2 | Known H-1B sponsors checked first; recheck interval backs off when a board is empty |
+| Collector end to end (fake boards) | 7 | Correct keep/skip; descriptions only for new data jobs; second run same day makes no requests; removed postings closed; contacted job never touched; 429 on one vendor does not stop others; dead boards dropped and alert jobs expire; dry run makes no requests; board discovery |
+| Break-it (fake failures) | 8 | Captcha page with HTTP 200 trips the pause; broken JSON, 5xx, network down, read timeout and junk fields no longer crash a run or wrongly drop a board (5 bugs found and fixed) |
+| Alert emails | 1 | Jobright and LinkedIn subjects parsed; skip and done companies ignored; new companies queued |
+| Outreach | 2 | Template matches the final format; drafts idempotent; same email never contacted twice |
 | Data loading | 3 | Board directory and H-1B data load; Excel export; database save and load through a git remote |
 
 **Manual end-to-end checks**
