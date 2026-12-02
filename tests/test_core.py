@@ -249,3 +249,15 @@ def test_real_draft_after_test_draft_counts(env):
     assert not outreach.already_contacted(con, email="pat@acme.com")
     outreach.record_draft(con, "j1", pk, "d-real", "AWS")
     assert outreach.already_contacted(con, email="pat@acme.com")
+
+
+def test_hunter_verify_uses_guard_and_key(env, monkeypatch):
+    import io as _io
+    from joe import emails
+    cfg, con, g, _ = env
+    assert emails.hunter_verify(g, "a@b.com") is None
+    monkeypatch.setenv("HUNTER_API_KEY", "k")
+    op = lambda req, timeout: FakeResp(200, '{"data": {"result": "deliverable", "score": 95}}')
+    assert emails.hunter_verify(g, "a@b.com", opener=op)["result"] == "deliverable"
+    assert con.execute("SELECT COUNT(*) FROM requests WHERE site='hunter'").fetchone()[0] == 1
+    assert "k" not in con.execute("SELECT url FROM requests WHERE site='hunter'").fetchone()[0]  # key never logged

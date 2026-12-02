@@ -95,3 +95,22 @@ def mark_bounced(con, email):
     con.execute("UPDATE drafts SET status='bounced' WHERE person_key IN (SELECT key FROM people WHERE lower(email)=lower(?))", (email,))
     con.execute("UPDATE email_patterns SET bounces=bounces+1 WHERE domain=?", (domain,))
     con.commit()
+
+
+def hunter_verify(guard, email, opener=None):
+    """Hunter.io email verifier: deliverable / risky / undeliverable. Guarded, logged, needs HUNTER_API_KEY."""
+    key = os.environ.get("HUNTER_API_KEY")
+    if not key:
+        return None
+    guard.check("hunter")
+    url = "https://api.hunter.io/v2/email-verifier?" + urllib.parse.urlencode({"email": email, "api_key": key})
+    try:
+        with (opener or urllib.request.urlopen)(urllib.request.Request(url), timeout=60) as r:
+            d = (json.loads(r.read().decode()) or {}).get("data") or {}
+        guard.record("hunter", "email-verifier", f"hunter:{email.split('@')[-1]}", "200")
+    except urllib.error.HTTPError as e:
+        guard.record("hunter", "email-verifier", f"hunter:{email.split('@')[-1]}", str(e.code))
+        if e.code in (401, 403, 429):
+            guard.trip("hunter", f"HTTP {e.code}")
+        return None
+    return {"email": email, "result": d.get("result") or d.get("status"), "score": d.get("score")}

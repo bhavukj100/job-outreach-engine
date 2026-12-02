@@ -46,6 +46,7 @@ def main(argv=None):
     a.add_argument("--share", type=float); a.add_argument("--sources", default=""); a.add_argument("--agree", type=int, default=1)
     a = sub.add_parser("email-for"); a.add_argument("name"); a.add_argument("domain")
     a = sub.add_parser("bounced"); a.add_argument("email")
+    a = sub.add_parser("verify-email"); a.add_argument("email")
     sub.add_parser("guard-status")
     a = sub.add_parser("guard-check"); a.add_argument("site")
     a = sub.add_parser("guard-record"); a.add_argument("site"); a.add_argument("kind")
@@ -120,6 +121,9 @@ def main(argv=None):
             parts = args.name.split()
             r = emails.hunter_find(g, parts[0], parts[-1], args.domain) if len(parts) > 1 else None
             out(r or emails.guess(con, args.name, args.domain) or {"email": None, "why": "no pattern known: look up '<company> email format' and run set-pattern"})
+        elif args.cmd == "verify-email":
+            from . import emails
+            out(emails.hunter_verify(g, args.email) or {"error": "HUNTER_API_KEY not set"})
         elif args.cmd == "bounced":
             from . import emails
             emails.mark_bounced(con, args.email)
