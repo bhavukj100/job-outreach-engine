@@ -17,6 +17,9 @@ def sync_companies(con, cfg):
             "ats=COALESCE(excluded.ats, companies.ats), token=COALESCE(excluded.token, companies.token)",
             (c["name"], c.get("ats"), c.get("token"), c.get("priority", 2), int(bool(c.get("defense")))),
         )
+    # A board listed in config replaces the same board from the directory (never fetch one board twice)
+    con.execute("DELETE FROM companies WHERE source='ats_directory' AND EXISTS (SELECT 1 FROM companies k "
+                "WHERE k.source IS NOT 'ats_directory' AND k.ats=companies.ats AND lower(k.token)=lower(companies.token))")
     con.commit()
 
 

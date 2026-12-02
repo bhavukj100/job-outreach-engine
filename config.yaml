@@ -227,3 +227,24 @@ companies:
   - {name: Cohere, priority: 1}
   - {name: Perplexity, priority: 1}
   - {name: Physical Intelligence, priority: 1}
+
+  # From career-ops/portals.yml (Bhavuk's data-tooling list, May 2026), reused here
+  - {name: Anthropic, priority: 2, ats: greenhouse, token: anthropic}
+  - {name: dbt Labs, priority: 2, ats: greenhouse, token: dbtlabs}
+  - {name: Confluent, priority: 2, ats: greenhouse, token: confluent}
+  - {name: Fivetran, priority: 2, ats: greenhouse, token: fivetran}
+  - {name: Airbyte, priority: 2, ats: ashby, token: airbyte}
+  - {name: Hightouch, priority: 2, ats: greenhouse, token: hightouch}
+  - {name: Tinybird, priority: 2, ats: ashby, token: tinybird}
+  - {name: Starburst, priority: 2, ats: greenhouse, token: starburst}
+  - {name: Monte Carlo, priority: 2, ats: greenhouse, token: montecarlodata}
+  - {name: Pinecone, priority: 2, ats: ashby, token: pinecone}
+  - {name: Temporal, priority: 2, ats: greenhouse, token: temporal}
+  - {name: Astronomer, priority: 2, ats: greenhouse, token: astronomer}
+  - {name: Arize AI, priority: 2, ats: greenhouse, token: arizeai}
+  - {name: Coinbase, priority: 2, ats: greenhouse, token: coinbase}
+  - {name: Brex, priority: 2, ats: greenhouse, token: brex}
+  - {name: Rippling, priority: 2, ats: greenhouse, token: rippling}
+  - {name: GitLab, priority: 2, ats: greenhouse, token: gitlab}
+  - {name: Cloudflare, priority: 2, ats: greenhouse, token: cloudflare}
+  - {name: Weights and Biases, priority: 2, ats: lever, token: wandb}
