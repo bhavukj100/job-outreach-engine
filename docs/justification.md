@@ -14,7 +14,7 @@
 - The scheduled collector has not yet had a run with fresh daily caps (first: Dec 2, 6:13 AM ET).
 
 ## Testing report (as of Dec 1, 2026)
-**Automated: 37 tests, all passing; run on every push and before every scheduled collection.**
+**Automated: 40 tests, all passing; run on every push and before every scheduled collection.**
 
 | Area | Tests | What is proven |
 |---|---|---|
@@ -39,5 +39,7 @@
 **Smoke test, Dec 1 at 9:40 PM:** all 9 stages ran live. Collector on GitHub (466 boards in 6 min, 8 new jobs), alert intake (6 new jobs), job pick (Stripe), LinkedIn (2 page views), email via public pattern, 2 real drafts verified in Gmail, recorded, state and dashboard saved. Gap found and closed: email finding. Gap found and accepted: Workday blocked.
 
 **Test round, Dec 1, 10 PM:** 12 jobs, 8 drafts first pass; Hunter then checked 10 addresses: 6 confirmed, 2 corrected (drafts recreated), 1 not found, 1 rejected (look-alike domain). Found and fixed: alert jobs used before verification; test-then-real draft label; drafts recorded against unknown people; India-only LinkedIn results.
+
+**Wide smoke test, Dec 1, 11 PM:** audit of 10,041 companies and the top 20 queued jobs; 400-board collect (Greenhouse paused by its breaker, 15 new jobs, 13 eligible); 28 new alert emails ingested. Found and fixed: wrong sponsor matches, pre-IPO list outranking real sponsors, 'Remote, Ontario' treated as US, an aggregator ranked 2nd, alert jobs never reaching outreach.
 
 **Bugs found by testing and fixed:** cache skipping unchanged boards wrongly; "intern" matching "Internals"; two companies matched to the wrong boards; 676 MB database from stored pages; freshness measured by first-seen date; five crash bugs from bad network answers.

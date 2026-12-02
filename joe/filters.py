@@ -34,7 +34,8 @@ def evaluate(job, targets, company=None):
         non_us = _has(loc, targets.get("non_us_terms", []))
         if non_us and not us:
             return False, f"not US ({loc})"
-        if not us and not job.get("remote"):
+        remote = job.get("remote") or re.search(r"\bremote\b", loc, re.I)
+        if not us and not remote:
             return False, f"location unclear ({loc})"
     age = age_days(job)
     max_age = targets.get("max_age_days", 14)

@@ -115,7 +115,6 @@ targets:
     - united states
     - usa
     - us
-    - remote
     - ", al"
     - ", ak"
     - ", az"
@@ -151,6 +150,13 @@ targets:
     - los angeles
   non_us_terms:
     - canada
+    - ontario
+    - british columbia
+    - quebec
+    - alberta
+    - montreal
+    - ottawa
+    - calgary
     - toronto
     - vancouver
     - london
@@ -192,6 +198,10 @@ targets:
     - latam
 
 skip_companies:              # Bhavuk's standing rules
+  - Jobgether                # job aggregators: they repost other employers' jobs
+  - Dice
+  - Lensa
+  - Jobot
   - Amazon
   - Carvana
   - Sentara

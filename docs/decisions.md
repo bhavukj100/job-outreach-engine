@@ -27,4 +27,8 @@ Each entry: what was decided, why, and what it costs. Newest last.
 | 21 | Dec 2 | Use the Hunter connector (Email Finder, Email Verifier, Domain Search) before any pattern | Bhavuk's own Hunter account; addresses checked against the mail server | Free plan: 50 credits a month (1 per address found) |
 | 22 | Dec 2 | Reject any address outside the company's own domain | Hunter returned alexsantosh@roblox.ru.net for a Roblox recruiter | A real address on an odd domain would be skipped |
 | 23 | Dec 2 | Always run the contact check before creating a draft | A duplicate Kiara draft was created because the check was skipped | One extra command per draft |
+| 24 | Dec 2 | Rank by real H-1B data-engineering sponsor history; hand-picked list worth +20 (was +100); employers with 3,000+ H-1B filings ranked down | Big brands crowded out the mid-size sponsors that match Bhavuk's situation | Some strong big-brand jobs appear lower |
+| 25 | Dec 2 | Sponsor matching: exact legal name first, loose name only if unique and 6+ letters | 'Block Labs' and 'The Block' were given Block, Inc.'s H-1B numbers | Fewer matches (1,494) but correct ones |
+| 26 | Dec 2 | Fresh Jobright/LinkedIn alert jobs enter the outreach queue marked 'check posting first' | They are the relevant employers (mostly on Workday, which we can't read); before, they stayed unverified forever | Each needs a posting check before drafting |
+| 27 | Dec 2 | 'Remote' alone no longer counts as US; aggregators (Jobgether, Dice, Lensa, Jobot) skipped | 'Remote, Ontario' passed; Jobgether reposts other employers' jobs | None |
 

@@ -203,7 +203,8 @@ def test_alert_subjects_and_universe_growth(env, tmp_path):
         {"id": "2", "sender": "noreply@jobright.ai", "subject": "Carvana just posted a 96% match Senior Data Engineer role 7 minutes ago"}]))
     r = collector.ingest_alerts(con, cfg, str(f))
     assert r["new_jobs"] == 1 and r["new_companies_queued"] == 1  # Carvana is on the skip list
-    assert outreach.next_jobs(con) == []                            # alerts are leads until verified
+    q = outreach.next_jobs(con)                                      # alerts are queued but must be checked first
+    assert q and all(j["needs_check"] for j in q)
     title = "Data Engineer II (Remote)"
     collector.verify_alerts(con, cfg, [{"company": "Home Depot", "title": title, "open": True,
                                         "posting_url": "https://careers.homedepot.com/job/1", "blockers": []}])
@@ -269,3 +270,36 @@ def test_reject_lookalike_domains():
     assert domain_ok("a@corp.roblox.com", "roblox.com")
     assert not domain_ok("alexsantosh@roblox.ru.net", "roblox.com")
     assert not domain_ok("x@notroblox.com", "roblox.com")
+
+
+def test_sponsor_match_no_collisions():
+    from joe import db as jdb, seed
+    con = jdb.connect(":memory:")
+    for n, d in [("g:block", "Block"), ("a:block-labs", "Block Labs"), ("l:tb", "The Block"), ("g:dd", "DoorDash USA")]:
+        con.execute("INSERT INTO companies(name, ats, token, priority, display_name) VALUES (?,?,?,3,?)", (n, "greenhouse", n, d))
+    loose = {"BLOCK": (127, 31, 6, 0.0), "DOORDASH": (900, 195, 14, 0.0)}
+    strict = {"BLOCK": (127, 31, 6, 0.0), "DOORDASH": (900, 195, 14, 0.0)}
+    seed.apply_sponsors(con, loose, strict)
+    got = {r[0]: r[1] for r in con.execute("SELECT display_name, sponsor_de FROM companies")}
+    assert got["Block"] == 6 and got["Block Labs"] is None and got["The Block"] is None
+    assert got["DoorDash USA"] == 14   # loose match, unique and long enough
+
+
+def test_mega_brand_ranked_below_mid_size_sponsor():
+    from joe.collector import score
+    mid = dict(priority=3, sponsor_all=120, sponsor_transfers=40, sponsor_de=8, sponsor_dep=0, de_jobs_open=0)
+    mega = dict(priority=1, sponsor_all=9000, sponsor_transfers=900, sponsor_de=8, sponsor_dep=0, de_jobs_open=0)
+    assert score(mid) > score(mega)
+
+
+def test_remote_canada_is_not_us():
+    from joe.config import load_config
+    from joe.filters import evaluate
+    t = load_config()["targets"]
+    j = dict(title="Senior Data Engineer", location="Remote, Ontario, Remote, British Columbia", posted_at=None, text="")
+    assert evaluate(j, t)[0] is False
+    j["location"] = "Remote"
+    ok, why = evaluate(j, t)
+    assert "location" not in str(why) and "not US" not in str(why)
+    j["location"] = "Remote - US"
+    assert "not US" not in str(evaluate(j, t)[1])

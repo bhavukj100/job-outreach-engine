@@ -54,27 +54,48 @@ def check_final_html(html):
 
 
 def next_jobs(con, limit=5, per_company=1, max_age_days=30):
-    """By POSTING date tiers: <=3 days, 4-7, 8-14, 15-30 (lowest). Within a tier, best company first, then newest."""
+    """By POSTING date tiers: <=3 days, 4-7, 8-14, 15-30 (lowest). Within a tier, the most relevant company
+    first (real H-1B data-engineering sponsor history, transfers; mega-brands and staffing firms ranked down),
+    then newest."""
+    from .collector import score
     rows = con.execute(
-        "SELECT j.*, COALESCE(c.priority, 3) AS pr, COALESCE(c.defense, 0) AS defense FROM jobs j "
-        "LEFT JOIN companies c ON c.name=j.company OR c.display_name=j.company WHERE j.status='eligible' "
-        "AND j.posted_at IS NOT NULL "
-        "AND replace(replace(j.posted_at,'T',' '),'Z','') >= datetime('now', '-' || ? || ' days') "
-        "AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.company=j.company AND k.status='contacted') "
-        "ORDER BY CASE WHEN j.posted_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-3 days') THEN 1 "
+        "SELECT j.*, c.priority, c.sponsor_all, c.sponsor_transfers, c.sponsor_de, c.sponsor_dep, c.de_jobs_open, "
+        "CASE WHEN j.posted_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-3 days') THEN 1 "
         "WHEN j.posted_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-7 days') THEN 2 "
-        "WHEN j.posted_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-14 days') THEN 3 ELSE 4 END, pr, j.posted_at DESC",
+        "WHEN j.posted_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-14 days') THEN 3 ELSE 4 END AS tier "
+        "FROM jobs j LEFT JOIN companies c ON c.name=j.company OR c.display_name=j.company "
+        "WHERE (j.status='eligible' OR (j.status='unverified' AND j.source LIKE '%alert')) AND j.posted_at IS NOT NULL "
+        "AND replace(replace(j.posted_at,'T',' '),'Z','') >= datetime('now', '-' || ? || ' days') "
+        "AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.company=j.company AND k.status='contacted')",
         (max_age_days,)
     ).fetchall()
+    best = {}
+    for r in rows:  # one row per job even if several boards share the display name
+        d = dict(r)
+        d["priority"] = d["priority"] or 3
+        d["relevance"] = round(score(d), 1)
+        # Jobright/LinkedIn already matched these to Bhavuk's profile: they are the relevant mid-size
+        # employers our ATS boards miss (mostly Workday). Ranked up, but the posting must be read first.
+        d["needs_check"] = d["status"] == "unverified"
+        if d["needs_check"]:
+            d["relevance"] += 60
+        if d["key"] not in best or d["relevance"] > best[d["key"]]["relevance"]:
+            best[d["key"]] = d
     out, seen = [], {}
-    for r in rows:
+    for r in sorted(best.values(), key=lambda d: (d["tier"], -d["relevance"], -_ts(d["posted_at"]))):
         if seen.get(r["company"], 0) >= per_company:
             continue
         seen[r["company"]] = seen.get(r["company"], 0) + 1
-        out.append(dict(r))
+        out.append(r)
         if len(out) >= limit:
             break
     return out
+
+
+def _ts(iso):
+    from .filters import to_utc
+    t = to_utc(iso)
+    return t.timestamp() if t else 0
 
 
 def add_person(con, name, company, role, contact_type, linkedin_url=None, verified_current=False,

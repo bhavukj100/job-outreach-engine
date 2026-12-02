@@ -75,10 +75,14 @@ def discover_all(guard, con, cfg, log=print, limit=None):
 def score(c):
     """Higher = check sooner / contact sooner. Known H-1B sponsors of data roles and transfer-friendly
     employers first; staffing-heavy (H-1B dependent) employers are ranked down, not removed."""
-    s = {1: 100, 2: 40}.get(c["priority"], 0)
-    s += min(c["sponsor_de"] or 0, 50) * 2 + min(c["sponsor_transfers"] or 0, 200) * 0.2
+    # Real sponsor history outweighs any hand-picked list (Dec 2: big brands were crowding out
+    # the mid-size sponsors that Jobright and LinkedIn actually suggest).
+    s = {1: 20, 2: 20}.get(c["priority"], 0)
+    s += min(c["sponsor_de"] or 0, 20) * 6 + min(c["sponsor_transfers"] or 0, 100) * 0.3
     s += 30 if (c["sponsor_all"] or 0) > 0 else 0
-    s += (c["de_jobs_open"] or 0) * 10
+    if (c["sponsor_all"] or 0) > 3000:  # mega-brands: huge applicant pools, lowest odds
+        s -= 40
+    s += min(c["de_jobs_open"] or 0, 3) * 10  # capped: a board with 40 data jobs is a reposter, not a better employer
     if (c["sponsor_dep"] or 0) > 0.5:
         s -= 40
     return s

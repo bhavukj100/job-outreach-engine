@@ -16,22 +16,26 @@ SUFFIX = re.compile(r"\b(LLC|L L C|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|
                     r"HOLDINGS|GROUP|TECHNOLOGIES|TECHNOLOGY|TECH|LABS|USA|US|AMERICA|SERVICES|SOFTWARE|THE|HQ)\b")
 
 
-def norm(name):
+LEGAL = re.compile(r"\b(LLC|L L C|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LTD|LIMITED|LP|L P|LLP|PLC)\b")
+
+
+def norm(name, strict=False):
+    """Loose key strips descriptive words too (LABS, SOFTWARE...); strict key strips only legal suffixes."""
     s = (name or "").upper()
     s = re.split(r"\bD/?B/?A\b", s)[0]
     s = s.replace("&", " AND ")
     s = re.sub(r"[.,'()\-/]", " ", s)
-    s = SUFFIX.sub(" ", s)
+    s = (LEGAL if strict else SUFFIX).sub(" ", s)
     return re.sub(r"[^A-Z0-9]", "", s)
 
 
-def load_sponsors(path=None):
+def load_sponsors(path=None, strict=False):
     path = path or ROOT / "seeds" / "h1b_sponsors.csv"
     out = {}
     if not Path(path).exists():
         return out
     for r in csv.DictReader(open(path, encoding="utf-8")):
-        k = norm(r["employer"])
+        k = norm(r["employer"], strict)
         if not k:
             continue
         cur = out.get(k)
@@ -60,15 +64,29 @@ def seed_directory(con, path=None):
     return n
 
 
-def apply_sponsors(con, sponsors=None):
-    sponsors = sponsors if sponsors is not None else load_sponsors()
+def apply_sponsors(con, sponsors=None, strict_sponsors=None):
+    """Exact legal-name match first. A loose match (descriptive words removed) is used only when the loose
+    name is unique among our companies and at least 6 letters, so 'Block Labs', 'The Block' and 'Block'
+    no longer share Block, Inc.'s numbers."""
+    loose = sponsors if sponsors is not None else load_sponsors()
+    strict = strict_sponsors if strict_sponsors is not None else (load_sponsors(strict=True) if sponsors is None else {})
+    rows = con.execute("SELECT name, display_name FROM companies").fetchall()
+    counts = {}
+    for r in rows:
+        k = norm(r["display_name"] or r["name"])
+        counts[k] = counts.get(k, 0) + 1
+    con.execute("UPDATE companies SET sponsor_all=NULL, sponsor_transfers=NULL, sponsor_de=NULL, sponsor_dep=NULL")
     hit = 0
-    for row in con.execute("SELECT name, display_name FROM companies").fetchall():
-        k = norm(row["display_name"] or row["name"])
-        v = sponsors.get(k)
+    for r in rows:
+        nm = r["display_name"] or r["name"]
+        v = strict.get(norm(nm, True))
+        if not v:
+            k = norm(nm)
+            if counts.get(k) == 1 and len(k) >= 6:
+                v = loose.get(k)
         if v:
             hit += 1
             con.execute("UPDATE companies SET sponsor_all=?, sponsor_transfers=?, sponsor_de=?, sponsor_dep=? WHERE name=?",
-                        (v[0], v[1], v[2], v[3], row["name"]))
+                        (v[0], v[1], v[2], v[3], r["name"]))
     con.commit()
     return hit
