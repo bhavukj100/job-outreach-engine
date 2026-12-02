@@ -103,6 +103,14 @@ def plan(con, cfg, limit=20):
     return out
 
 
+def expire_alert_jobs(con, days=14):
+    """Alert jobs cannot be re-checked on a board, so they expire after `days` instead of living forever."""
+    cur = con.execute("UPDATE jobs SET status='expired' WHERE source LIKE '%alert' AND status IN ('eligible','new') "
+                      "AND replace(replace(first_seen,'T',' '),'Z','') < datetime('now', ?)", (f"-{days} days",))
+    con.commit()
+    return cur.rowcount
+
+
 def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
     """Check due boards, best first, round-robin across vendors so per-site pacing overlaps.
     Stops cleanly at the time limit, a cap, or any safety stop."""
@@ -112,6 +120,7 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
     from .filters import evaluate
 
     t0 = time.monotonic()
+    expire_alert_jobs(con)
     targets = cfg.get("targets", {})
     queues = {"greenhouse": [], "lever": [], "ashby": []}
     for c in due_companies(con, cfg, iso()):
@@ -148,9 +157,10 @@ def collect_boards(guard, con, cfg, log=print, max_minutes=None, limit=None):
                              c["name"]))
                 con.commit()
                 continue
-            if jobs is None:  # board gone (404): check rarely
-                con.execute("UPDATE companies SET misses=misses+1, last_checked=?, next_check=? WHERE name=?",
-                            (iso(), iso(now() + timedelta(days=28)), c["name"]))
+            if jobs is None:  # board gone (404): retry once in a week, then drop it from the list
+                dead = c["board_hash"] is None and (c["misses"] or 0) >= 1
+                con.execute("UPDATE companies SET misses=misses+1, last_checked=?, next_check=?, ats=? WHERE name=?",
+                            (iso(), iso(now() + timedelta(days=7)), "dead" if dead else c["ats"], c["name"]))
                 con.commit()
                 continue
             titled = [j for j in jobs if evaluate(dict(j, text=""), targets, company)[0]]

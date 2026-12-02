@@ -187,3 +187,15 @@ def test_state_roundtrip(tmp_path):
     subprocess.run(["tools/state.sh", "pull"], cwd=work, check=True, env=env, capture_output=True)
     c = sqlite3.connect(work / "data" / "joe.sqlite3")
     assert c.execute("SELECT x FROM t").fetchone()[0] == 42
+
+
+def test_dead_board_dropped_and_alert_jobs_expire(world):
+    cfg, con, g, net = world
+    con.execute("INSERT INTO companies(name, ats, token, priority, display_name) VALUES ('greenhouse:gone','greenhouse','gone',3,'Gone')")
+    for _ in range(2):
+        con.execute("UPDATE companies SET next_check=NULL")
+        collector.collect_boards(g, con, cfg, log=lambda *_: None)
+    assert con.execute("SELECT ats FROM companies WHERE name='greenhouse:gone'").fetchone()[0] == "dead"
+    con.execute("INSERT INTO jobs(key, company, title, source, status, first_seen) VALUES "
+                "('a:x:1','X','Data Engineer','jobright_alert','eligible','2026-01-01T00:00:00Z')")
+    assert collector.expire_alert_jobs(con) == 1
