@@ -14,7 +14,7 @@ Two independent services that can run alone or in sequence, with a safety guard 
 
 The collector does not depend on a hand-picked list.
 
-- **~9,900 public boards** (Greenhouse 4,966, Ashby 2,856, Lever 2,113) from the LastRound AI ATS Company Directory (CC BY 4.0, https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory). Attribution required and given here.
+- **9,945 board addresses** (a third-party list crawled Jul-Aug 2026, not live jobs; about 9% were dead where checked; 1,726 confirmed so far) from the LastRound AI ATS Company Directory (CC BY 4.0, https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory). Attribution required and given here.
 - **31,000+ H-1B employers** from DOL OFLC FY2026 LCA disclosure data (official public data), with data-engineering LCAs and change-of-employer (transfer) counts per employer. Used to rank, not to gate. Rebuild with `tools/build_h1b_seed.py`.
 - Companies from Jobright alert emails and config.yaml are added on top and discovered automatically.
 

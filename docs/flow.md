@@ -1,7 +1,7 @@
 # Flow: how a job becomes a Gmail draft
 
 ```
-Gmail alerts (Jobright, LinkedIn)   Seed lists (9,900 boards + DOL H-1B data)   Company job boards (Greenhouse, Lever, Ashby)
+Gmail alerts (Jobright, LinkedIn)   Seed lists (9,945 board addresses, Jul-Aug 2026 list + DOL H-1B data)   Company job boards (Greenhouse, Lever, Ashby)
         |                                        |                                        |
   Alert intake (Claude + Haiku)          Collector (GitHub Actions, weekdays 6:13 AM ET, no Claude)
         |                                        |

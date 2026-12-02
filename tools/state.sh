@@ -26,7 +26,7 @@ EOF
     tmp=$(mktemp -d)
     cp "$DB" "$tmp/joe.sqlite3"
     ( cd "$tmp" && git init -q -b state && git add joe.sqlite3 \
-      && git -c user.name="job-outreach-engine" -c user.email="noreply@users.noreply.github.com" commit -qm "state $(date -u +%FT%TZ)" )
+      && git -c user.name="Bhavuk Jain" -c user.email="30781681+bhavukj100@users.noreply.github.com" commit -qm "state $(date -u +%FT%TZ)" )
     git fetch -q "$tmp" state:refs/remotes/local-state
     git push -q -f origin refs/remotes/local-state:refs/heads/state
     git update-ref -d refs/remotes/local-state

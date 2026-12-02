@@ -2,7 +2,7 @@
 
 ## Why this design
 - **Safety first.** The guard sits in front of every request: daily and monthly caps, a minimum gap per site, a 24 h pause on any 429/401/403 or captcha text, and a request log. It already stopped Greenhouse once on its own.
-- **Fresh jobs, broad coverage.** About 9,900 boards plus daily alert emails, ranked by real H-1B data, filtered to postings from the last 30 days.
+- **Fresh jobs, broad coverage.** 9,945 board addresses (a Jul-Aug 2026 list; only 1,726 confirmed live so far, about 9% dead) plus daily alert emails, ranked by real H-1B data, filtered to postings from the last 30 days.
 - **Low cost.** Collection runs on GitHub Actions with no Claude tokens. Claude is used only for Gmail alerts and outreach.
 - **You stay in control.** Drafts only, never sent. Every person is checked to be in the role now (two bounces taught this).
 - **Inspectable.** One SQLite file, one git branch, one dashboard, all code and tests in one repo.
