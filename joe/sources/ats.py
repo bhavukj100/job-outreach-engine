@@ -27,7 +27,7 @@ def normalize(ats, data):
                 "title": j.get("title", ""),
                 "location": (j.get("location") or {}).get("name", ""),
                 "url": j.get("absolute_url", ""),
-                "posted_at": j.get("updated_at") or j.get("first_published"),
+                "posted_at": j.get("first_published") or j.get("updated_at"),
                 "text": strip_html(j.get("content", "")),
             })
     elif ats == "lever":

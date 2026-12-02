@@ -47,6 +47,7 @@ sites:
     min_interval_s: 2
 
 targets:
+  max_age_days: 14         # older postings are not worth outreach (prefer 1-3 days)
   title_include:
     - data engineer
     - analytics engineer

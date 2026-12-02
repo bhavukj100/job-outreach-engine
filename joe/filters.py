@@ -36,7 +36,34 @@ def evaluate(job, targets, company=None):
             return False, f"not US ({loc})"
         if not us and not job.get("remote"):
             return False, f"location unclear ({loc})"
+    age = age_days(job)
+    max_age = targets.get("max_age_days", 14)
+    if age is not None and age > max_age:
+        return False, f"stale: posted {int(age)} days ago"
     blocker = _has(job.get("text", ""), targets.get("hard_reject_terms", []))
     if blocker:
         return False, f"posting says '{blocker}'"
     return True, "ok"
+
+
+def to_utc(v):
+    """Vendor dates -> datetime UTC. Lever uses epoch ms; others ISO 8601."""
+    from datetime import datetime, timezone
+    if v in (None, "", "None"):
+        return None
+    try:
+        v = str(v)
+        if v.isdigit():
+            return datetime.fromtimestamp(int(v) / 1000, timezone.utc)
+        d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def age_days(job, now=None):
+    from datetime import datetime, timezone
+    d = to_utc(job.get("posted_at"))
+    if not d:
+        return None
+    return ((now or datetime.now(timezone.utc)) - d).total_seconds() / 86400

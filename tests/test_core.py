@@ -129,7 +129,13 @@ def test_filters(env):
 def test_outreach_flow_idempotent(env):
     cfg, con, _, _ = env
     collector.sync_companies(con, cfg)
-    job = {"id": "1", "title": "Data Engineer", "location": "Remote - US", "url": "u", "text": "", "remote": True}
+    from datetime import datetime, timezone, timedelta
+    fresh = (datetime.now(timezone.utc) - timedelta(hours=20)).isoformat()
+    old = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat()
+    _, _, ok_old = collector.upsert_job(con, cfg, "Plaid", "greenhouse",
+                                        {"id": "9", "title": "Data Engineer", "location": "Remote - US", "text": "", "posted_at": old})
+    assert not ok_old and con.execute("SELECT status FROM jobs WHERE company='Plaid'").fetchone()[0] == "stale"
+    job = {"id": "1", "title": "Data Engineer", "location": "Remote - US", "url": "u", "text": "", "remote": True, "posted_at": fresh}
     k, new, ok = collector.upsert_job(con, cfg, "Stripe", "greenhouse", job)
     assert new and ok
     _, new2, _ = collector.upsert_job(con, cfg, "Stripe", "greenhouse", job)

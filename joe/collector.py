@@ -21,8 +21,11 @@ def sync_companies(con, cfg):
 
 def upsert_job(con, cfg, company, source, j):
     key = f"{source}:{company.lower()}:{j['id']}"
+    from .filters import to_utc
+    pd = to_utc(j.get("posted_at") or j.get("date"))
+    j = dict(j, posted_at=pd.strftime("%Y-%m-%dT%H:%M:%SZ") if pd else (iso() if "alert" in source else None))
     ok, reason = evaluate(j, cfg.get("targets", {}), company)
-    status = "eligible" if ok else "skipped"
+    status = "eligible" if ok else ("stale" if reason.startswith("stale") else "skipped")
     h = hashlib.sha256((j.get("title", "") + j.get("text", "")).encode()).hexdigest()[:16]
     row = con.execute("SELECT status FROM jobs WHERE key=?", (key,)).fetchone()
     t = iso()
@@ -35,14 +38,14 @@ def upsert_job(con, cfg, company, source, j):
         # Never downgrade a job already contacted.
         keep = row["status"] if row["status"] in ("contacted", "closed") else status
         con.execute(
-            "UPDATE jobs SET title=?, location=?, url=?, last_seen=?, status=?, skip_reason=?, content_hash=? WHERE key=?",
-            (j["title"], j.get("location"), j.get("url"), t, keep, None if ok else reason, h, key),
+            "UPDATE jobs SET title=?, location=?, url=?, last_seen=?, status=?, skip_reason=?, content_hash=?, posted_at=? WHERE key=?",
+            (j["title"], j.get("location"), j.get("url"), t, keep, None if ok else reason, h, j.get("posted_at"), key),
         )
         return key, False, ok
     con.execute(
         "INSERT INTO jobs(key, company, title, location, url, source, posted_at, first_seen, last_seen, status, skip_reason, content_hash) "
         "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        (key, company, j["title"], j.get("location"), j.get("url"), source, str(j.get("posted_at") or ""), t, t,
+        (key, company, j["title"], j.get("location"), j.get("url"), source, j.get("posted_at"), t, t,
          status, None if ok else reason, h),
     )
     return key, True, ok
@@ -221,10 +224,12 @@ def ingest_alerts(con, cfg, path):
 def reevaluate(con, cfg):
     """Re-apply title/location rules to open eligible jobs after a filter change (text rules ran at intake)."""
     n = 0
-    for r in con.execute("SELECT key, company, title, location FROM jobs WHERE status='eligible'").fetchall():
-        ok, reason = evaluate({"title": r["title"], "location": r["location"], "text": ""}, cfg.get("targets", {}), r["company"])
+    for r in con.execute("SELECT key, company, title, location, posted_at FROM jobs WHERE status='eligible'").fetchall():
+        ok, reason = evaluate({"title": r["title"], "location": r["location"], "text": "", "posted_at": r["posted_at"]},
+                              cfg.get("targets", {}), r["company"])
         if not ok:
-            con.execute("UPDATE jobs SET status='skipped', skip_reason=? WHERE key=?", (reason, r["key"]))
+            con.execute("UPDATE jobs SET status=?, skip_reason=? WHERE key=?",
+                        ("stale" if reason.startswith("stale") else "skipped", reason, r["key"]))
             n += 1
     con.commit()
     return n
