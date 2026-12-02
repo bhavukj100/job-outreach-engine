@@ -203,7 +203,14 @@ def test_alert_subjects_and_universe_growth(env, tmp_path):
         {"id": "2", "sender": "noreply@jobright.ai", "subject": "Carvana just posted a 96% match Senior Data Engineer role 7 minutes ago"}]))
     r = collector.ingest_alerts(con, cfg, str(f))
     assert r["new_jobs"] == 1 and r["new_companies_queued"] == 1  # Carvana is on the skip list
+    assert outreach.next_jobs(con) == []                            # alerts are leads until verified
+    title = "Data Engineer II (Remote)"
+    collector.verify_alerts(con, cfg, [{"company": "Home Depot", "title": title, "open": True,
+                                        "posting_url": "https://careers.homedepot.com/job/1", "blockers": []}])
     assert outreach.next_jobs(con)[0]["company"] == "Home Depot"
+    collector.verify_alerts(con, cfg, [{"company": "Home Depot", "title": title, "open": True,
+                                        "posting_url": "x", "blockers": ["unable to sponsor"]}])
+    assert outreach.next_jobs(con) == []
 
 
 def test_email_patterns_and_bounces(env):
@@ -220,3 +227,12 @@ def test_email_patterns_and_bounces(env):
     emails.mark_bounced(con, "pilar@stripe.com")
     assert emails.guess(con, "Ann Lee", "stripe.com")["status"] == "guessed"   # a bounce lowers trust
     assert emails.hunter_find(g, "A", "B", "x.com") is None                    # no key set: never called
+
+
+def test_history_blocks_repeat_contacts(env):
+    cfg, con, _, _ = env
+    outreach.import_history(con, [{"email": "Ryan.Wade@FedEx.com"}, {"email": "x"}])
+    assert outreach.already_contacted(con, email="ryan.wade@fedex.com")
+    c = outreach.contact_check(con, "wes@fedex.com")
+    assert c["ok_to_draft"] and c["others_at_company"] == ["ryan.wade@fedex.com"]
+    assert not outreach.contact_check(con, "RYAN.WADE@fedex.com")["ok_to_draft"]

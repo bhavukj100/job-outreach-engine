@@ -33,6 +33,8 @@ def main(argv=None):
     a.add_argument("--linkedin"); a.add_argument("--verified", action="store_true")
     a.add_argument("--email"); a.add_argument("--email-source"); a.add_argument("--email-status")
     a = sub.add_parser("contacted"); a.add_argument("email")
+    a = sub.add_parser("import-history"); a.add_argument("file")
+    a = sub.add_parser("verify-alerts"); a.add_argument("files", nargs="+")
     a = sub.add_parser("render"); a.add_argument("first"); a.add_argument("position"); a.add_argument("company")
     a = sub.add_parser("check-html"); a.add_argument("file")
     a = sub.add_parser("record-draft")
@@ -91,7 +93,12 @@ def main(argv=None):
             out({"key": outreach.add_person(con, args.name, args.company, args.role, args.contact_type, args.linkedin,
                                             args.verified, args.email, args.email_source, args.email_status)})
         elif args.cmd == "contacted":
-            out({"contacted": outreach.already_contacted(con, email=args.email)})
+            out(outreach.contact_check(con, args.email))
+        elif args.cmd == "verify-alerts":
+            items = [x for f in args.files for x in json.load(open(f, encoding="utf-8"))]
+            out(collector.verify_alerts(con, cfg, items))
+        elif args.cmd == "import-history":
+            out({"added": outreach.import_history(con, json.load(open(args.file, encoding="utf-8")))})
         elif args.cmd == "render":
             print(json.dumps({"subject": outreach.subject(args.position, args.company),
                               "plain": outreach.render_plain(args.first, args.position, args.company)}, indent=2))

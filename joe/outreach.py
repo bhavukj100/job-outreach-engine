@@ -94,7 +94,36 @@ def add_person(con, name, company, role, contact_type, linkedin_url=None, verifi
     return key
 
 
+def import_history(con, items, source="gmail_sent"):
+    """items: [{"email": ...}] from Gmail Sent. Idempotent."""
+    n = 0
+    for it in items:
+        e = (it.get("email") or "").strip().lower()
+        if "@" not in e:
+            continue
+        cur = con.execute("INSERT OR IGNORE INTO contact_history(email, domain, source, seen_at) VALUES (?,?,?,?)",
+                          (e, e.split("@")[1], source, iso()))
+        n += cur.rowcount
+    con.commit()
+    return n
+
+
+def contact_check(con, email):
+    """Before any draft: has this exact person, or anyone at this company domain, been emailed before?"""
+    e = (email or "").lower()
+    d = e.split("@")[-1] if "@" in e else ""
+    person = already_contacted(con, email=e)
+    others = [r[0] for r in con.execute(
+        "SELECT email FROM contact_history WHERE domain=? AND email!=? UNION "
+        "SELECT p.email FROM drafts dr JOIN people p ON p.key=dr.person_key WHERE dr.status IN ('draft','sent') "
+        "AND lower(p.email) LIKE ? AND lower(p.email)!=?", (d, e, "%@" + d, e))]
+    return {"email": e, "already_emailed": person, "others_at_company": sorted(set(others)),
+            "ok_to_draft": not person}
+
+
 def already_contacted(con, email=None, person_key=None):
+    if email and con.execute("SELECT 1 FROM contact_history WHERE email=lower(?)", (email,)).fetchone():
+        return True
     if email:
         r = con.execute(
             "SELECT 1 FROM drafts d JOIN people p ON p.key=d.person_key WHERE lower(p.email)=lower(?) "

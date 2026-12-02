@@ -217,7 +217,11 @@ def ingest_alerts(con, cfg, path):
         if any(it["company"].lower() == s or it["company"].lower().startswith(s + " ") for s in skip):
             continue
         jid = hashlib.sha256((it["company"] + "|" + it["title"] + "|" + it.get("location", "")).encode()).hexdigest()[:12]
-        _, new, _ = upsert_job(con, cfg, it["company"], it.get("source", "alert"), dict(it, id=jid))
+        key, new, ok = upsert_job(con, cfg, it["company"], it.get("source", "alert"), dict(it, id=jid))
+        if new and ok:
+            # Alerts are leads, not proof: many are reposts, closed, or say "no sponsorship".
+            # They stay out of outreach until the posting is found open and checked (verify-alerts).
+            con.execute("UPDATE jobs SET status='unverified' WHERE key=?", (key,))
         n += int(new)
         known = con.execute("SELECT 1 FROM companies WHERE lower(name)=lower(?) OR lower(display_name)=lower(?)",
                             (it["company"], it["company"])).fetchone()
@@ -227,6 +231,33 @@ def ingest_alerts(con, cfg, path):
             new_companies += 1
     con.commit()
     return {"new_jobs": n, "new_companies_queued": new_companies, "unparsed": unparsed}
+
+
+def verify_alerts(con, cfg, items):
+    """items: [{company, title, posting_url, open, posted, location, blockers}] from posting research.
+    Open + no blockers -> eligible with the real link and date; otherwise skipped with the reason."""
+    from .filters import to_utc
+    done = {"eligible": 0, "skipped": 0, "unverified": 0}
+    for it in items:
+        rows = con.execute("SELECT key FROM jobs WHERE source LIKE '%alert' AND lower(company)=lower(?) AND title=? "
+                           "AND status IN ('unverified','eligible')", (it["company"], it["title"])).fetchall()
+        for r in rows:
+            if it.get("blockers"):
+                st, why = "skipped", "posting says: " + "; ".join(it["blockers"])[:200]
+            elif it.get("open") is False:
+                st, why = "closed", "posting no longer open"
+            elif it.get("open") is True and it.get("posting_url"):
+                st, why = "eligible", None
+            else:
+                st, why = "unverified", "posting not found yet"
+            d = to_utc(it.get("posted"))
+            con.execute("UPDATE jobs SET status=?, skip_reason=?, url=COALESCE(NULLIF(?,''), url), "
+                        "location=COALESCE(NULLIF(?,''), location), posted_at=COALESCE(?, posted_at) WHERE key=?",
+                        (st, why, it.get("posting_url") or "", it.get("location") or "",
+                         d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else None, r["key"]))
+            done[st if st in done else "skipped"] += 1
+    con.commit()
+    return done
 
 
 def reevaluate(con, cfg):

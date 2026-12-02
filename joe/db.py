@@ -65,6 +65,13 @@ CREATE TABLE IF NOT EXISTS drafts (
     status TEXT DEFAULT 'draft',  -- draft | sent | bounced | removed
     PRIMARY KEY (job_key, person_key)
 );
+CREATE TABLE IF NOT EXISTS contact_history (
+    email TEXT PRIMARY KEY,   -- every address Bhavuk already emailed, from Gmail Sent (any tool, any time)
+    domain TEXT,
+    source TEXT,
+    seen_at TEXT
+);
+CREATE INDEX IF NOT EXISTS contact_history_domain ON contact_history(domain);
 CREATE TABLE IF NOT EXISTS requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT,
