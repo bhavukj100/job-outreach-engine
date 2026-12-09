@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fresh data jobs</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, practical job list. IDEA: a departure board of fresh postings.
+   PICTURE: the list itself. COLOUR/TYPE: deep green band, lime, coral for checks; Inter Tight + Inter.
+   LAYOUT: title, counts and filters in the band; one row per job below. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1513);--ink:light-dark(#10201c,#e8efe9);--mut:light-dark(#5b6b66,#9fb0aa);--line:light-dark(#dfe7e3,#24312d);--card:light-dark(#fff,#141d1a);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.top{background:var(--g);color:var(--lime)}
+h1{font:700 clamp(30px,5vw,44px)/1.05 "Inter Tight",Inter,sans-serif;color:#fff;margin:0}
+.sub{margin:.5em 0 0;color:var(--lime)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+input[type=search]{font:16px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:0;flex:1 1 220px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(230,245,200,.5);background:transparent;color:var(--lime);cursor:pointer}
+button[aria-pressed=true]{background:var(--lime);color:var(--g)}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.list{max-width:1100px;margin:0 auto;display:grid;gap:10px}
+.job{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px 16px}
+.job.done{opacity:.5}
+.chk{width:24px;height:24px;accent-color:var(--g)}
+.t{font-weight:600;font-size:17px}
+.m{color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:2px 14px}
+.tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:light-dark(#e6f5c8,#1f3a2c);color:light-dark(#00463c,#cde9b4);white-space:nowrap}
+.tag.w{background:light-dark(#ffe3dd,#3a1f1a);color:light-dark(#a3301c,#ffb4a6)}
+.go{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:9px;background:var(--g);color:#fff;font-weight:600;text-decoration:none;white-space:nowrap}
+.empty,.note{max-width:1100px;margin:14px auto 0;color:var(--mut);font-size:14px}
+@media(max-width:600px){.job{grid-template-columns:30px minmax(0,1fr)}.go{grid-column:2;width:max-content}}
+</style></head><body>
+<header class="band top">
+<h1 id="h">Fresh data jobs</h1>
+<p class="sub">Posted in the last __DAYS__ days, newest first. Updated __STAMP__.</p>
+<div class="bar">
+<input type="search" id="q" placeholder="Search company, title or city" aria-label="Search jobs">
+<button data-f="all" aria-pressed="true">All</button><button data-f="3">Last 3 days</button><button data-f="7">Last 7 days</button><button data-f="todo">Not applied</button>
+</div>
+</header>
+<main class="band"><div class="list" id="list"></div><p class="empty" id="empty" hidden>No jobs match.</p>
+<p class="note">Green tag: company has hired data engineers on H-1B. Coral tag: came from a job alert, check sponsorship on the posting. Ticks are saved in this browser only.</p></main>
+<script>
+{
+const J=__DATA__;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY="applied-jobs";let A={};try{A=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const today=new Date();today.setHours(0,0,0,0);
+const age=d=>{const [y,m,dd]=d.split("-").map(Number);return Math.round((today-new Date(y,m-1,dd))/864e5)};
+const id=j=>j.co+"|"+j.t;
+let f="all";const list=document.getElementById("list"),q=document.getElementById("q");
+function render(){
+ const s=q.value.trim().toLowerCase();
+ const rows=J.filter(j=>{const a=age(j.d);
+  if(f==="3"&&a>3)return false;if(f==="7"&&a>7)return false;
+  if(f==="todo"&&(A[id(j)]||j.done))return false;
+  return !s||(j.co+" "+j.t+" "+j.loc).toLowerCase().includes(s)});
+ list.innerHTML=rows.map((j,i)=>{const a=age(j.d),done=A[id(j)]||j.done;
+  return `<article class="job${done?" done":""}"><input class="chk" type="checkbox" data-k="${esc(id(j))}" ${done?"checked":""} aria-label="Applied to ${esc(j.co)}">
+  <div><div class="t">${esc(j.t)}</div><div class="m"><span><b>${esc(j.co)}</b></span><span>${esc(j.loc)}</span><span>${a<=0?"Today":a===1?"Yesterday":a+" days ago"}</span>
+  ${j.h1b?`<span class="tag">H-1B sponsor${j.de?" ("+j.de+" DE)":""}</span>`:""}${j.alert?`<span class="tag w">From alert, check sponsorship</span>`:""}${j.done?`<span class="tag">Already contacted</span>`:""}</div></div>
+  <a class="go" href="${esc(j.url)}" target="_blank" rel="noopener">Apply</a></article>`}).join("");
+ document.getElementById("empty").hidden=rows.length>0;
+ document.getElementById("h").textContent=rows.length+" fresh data jobs";
+}
+list.addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;A[k]=e.target.checked;try{localStorage.setItem(KEY,JSON.stringify(A))}catch(_){}render()});
+for(const b of document.querySelectorAll("button[data-f]"))b.addEventListener("click",()=>{f=b.dataset.f;for(const x of document.querySelectorAll("button[data-f]"))x.setAttribute("aria-pressed",x===b);render()});
+q.addEventListener("input",render);render();
+}
+</script></body></html>
